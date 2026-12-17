@@ -48,6 +48,11 @@ public class Order {
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    private LocalDateTime updatedAt;
+
+    @Builder.Default
+    private List<OrderStatusHistory> statusHistory = new ArrayList<>();
+
     /**
      * Tổng số lượng sản phẩm (đôi giày) trong đơn hàng
      */
@@ -65,5 +70,81 @@ public class Order {
      */
     public boolean canCancel() {
         return OrderStatus.PENDING.equals(this.status);
+    }
+
+    /**
+     * Trả về bước tiến trình hiện tại của đơn hàng (1..4), hoặc -1 nếu đã hủy.
+     */
+    public int getProgressStep() {
+        if (this.status == null) {
+            return 1;
+        }
+        return switch (this.status) {
+            case PENDING -> 1;
+            case CONFIRMED -> 2;
+            case SHIPPING -> 3;
+            case DELIVERED -> 4;
+            case CANCELLED -> -1;
+        };
+    }
+
+    /**
+     * Lấy thời điểm đạt tới một trạng thái cụ thể (phục vụ hiển thị timeline theo dõi).
+     * Với dữ liệu cũ chưa có statusHistory, fallback createdAt cho trạng thái PENDING.
+     */
+    public LocalDateTime getTimestampForStatus(OrderStatus targetStatus) {
+        if (targetStatus == null) {
+            return null;
+        }
+        if (statusHistory != null) {
+            for (OrderStatusHistory entry : statusHistory) {
+                if (targetStatus.equals(entry.getStatus()) && entry.getChangedAt() != null) {
+                    return entry.getChangedAt();
+                }
+            }
+        }
+        if (targetStatus == OrderStatus.PENDING) {
+            return createdAt;
+        }
+        if (targetStatus == this.status && updatedAt != null) {
+            return updatedAt;
+        }
+        return null;
+    }
+
+    public LocalDateTime getPendingAt() {
+        return getTimestampForStatus(OrderStatus.PENDING);
+    }
+
+    public LocalDateTime getConfirmedAt() {
+        return getTimestampForStatus(OrderStatus.CONFIRMED);
+    }
+
+    public LocalDateTime getShippingAt() {
+        return getTimestampForStatus(OrderStatus.SHIPPING);
+    }
+
+    public LocalDateTime getDeliveredAt() {
+        return getTimestampForStatus(OrderStatus.DELIVERED);
+    }
+
+    public LocalDateTime getCancelledAt() {
+        return getTimestampForStatus(OrderStatus.CANCELLED);
+    }
+
+    /**
+     * Ghi nhận một mốc thay đổi trạng thái vào lịch sử đơn hàng.
+     */
+    public void addStatusHistory(OrderStatus newStatus, String historyNote) {
+        if (this.statusHistory == null) {
+            this.statusHistory = new ArrayList<>();
+        }
+        LocalDateTime now = LocalDateTime.now();
+        this.updatedAt = now;
+        this.statusHistory.add(OrderStatusHistory.builder()
+                .status(newStatus)
+                .changedAt(now)
+                .note(historyNote)
+                .build());
     }
 }

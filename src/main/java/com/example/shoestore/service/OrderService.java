@@ -14,7 +14,11 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -93,6 +97,7 @@ public class OrderService {
         // 5. Tạo mã đơn hàng thân thiện (VD: SP-A1B2C3D4)
         String orderCode = "SP-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
 
+        LocalDateTime now = LocalDateTime.now();
         Order order = Order.builder()
                 .orderCode(orderCode)
                 .userId(userId)
@@ -104,8 +109,10 @@ public class OrderService {
                 .status(OrderStatus.PENDING)
                 .items(orderItems)
                 .totalAmount(cart.getTotalAmount())
-                .createdAt(LocalDateTime.now())
+                .createdAt(now)
+                .updatedAt(now)
                 .build();
+        order.addStatusHistory(OrderStatus.PENDING, "Đơn hàng đã được tiếp nhận và đang chờ xác nhận");
 
         Order savedOrder = orderRepository.save(order);
 
@@ -120,6 +127,61 @@ public class OrderService {
      */
     public List<Order> getOrdersByUserId(String userId) {
         return orderRepository.findByUserIdOrderByCreatedAtDesc(userId);
+    }
+
+    /**
+     * Lọc và tìm kiếm đơn hàng của người dùng theo trạng thái và mã đơn / tên sản phẩm
+     */
+    public List<Order> filterOrdersForUser(List<Order> userOrders, OrderStatus status, String keyword) {
+        if (userOrders == null) {
+            return List.of();
+        }
+        String cleanKeyword = keyword != null ? keyword.trim().toLowerCase(Locale.ROOT) : "";
+        return userOrders.stream()
+                .filter(o -> status == null || status.equals(o.getStatus()))
+                .filter(o -> {
+                    if (cleanKeyword.isEmpty()) {
+                        return true;
+                    }
+                    boolean matchCode = o.getOrderCode() != null
+                            && o.getOrderCode().toLowerCase(Locale.ROOT).contains(cleanKeyword);
+                    boolean matchItem = o.getItems() != null && o.getItems().stream()
+                            .anyMatch(it -> it.getShoeName() != null
+                                    && it.getShoeName().toLowerCase(Locale.ROOT).contains(cleanKeyword));
+                    return matchCode || matchItem;
+                })
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Thống kê số lượng đơn hàng theo từng trạng thái cho người dùng
+     */
+    public Map<OrderStatus, Long> getStatusCounts(List<Order> userOrders) {
+        Map<OrderStatus, Long> counts = new EnumMap<>(OrderStatus.class);
+        for (OrderStatus s : OrderStatus.values()) {
+            counts.put(s, 0L);
+        }
+        if (userOrders != null) {
+            for (Order order : userOrders) {
+                if (order.getStatus() != null) {
+                    counts.merge(order.getStatus(), 1L, Long::sum);
+                }
+            }
+        }
+        return counts;
+    }
+
+    /**
+     * Đếm số đơn hàng đang xử lý (chưa giao xong và chưa hủy) của người dùng
+     */
+    public long countActiveOrdersByUserId(String userId) {
+        if (userId == null || userId.trim().isEmpty()) {
+            return 0;
+        }
+        return orderRepository.countByUserIdAndStatusIn(
+                userId,
+                EnumSet.of(OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.SHIPPING)
+        );
     }
 
     /**
@@ -152,6 +214,7 @@ public class OrderService {
         restoreStockForOrder(order);
 
         order.setStatus(OrderStatus.CANCELLED);
+        order.addStatusHistory(OrderStatus.CANCELLED, "Khách hàng đã hủy đơn hàng");
         orderRepository.save(order);
     }
 
@@ -193,6 +256,7 @@ public class OrderService {
         }
 
         order.setStatus(newStatus);
+        order.addStatusHistory(newStatus, "Cửa hàng cập nhật trạng thái: " + newStatus.getDisplayName());
         return orderRepository.save(order);
     }
 
