@@ -5,6 +5,7 @@ import com.example.shoestore.model.OrderStatus;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,4 +16,5 @@ public interface OrderRepository extends MongoRepository<Order, String> {
     List<Order> findByStatusOrderByCreatedAtDesc(OrderStatus status);
     Optional<Order> findByIdAndUserId(String id, String userId);
     long countByStatus(OrderStatus status);
+    long countByUserIdAndStatusIn(String userId, Collection<OrderStatus> statuses);
 }

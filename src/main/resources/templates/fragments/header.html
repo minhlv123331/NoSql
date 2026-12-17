@@ -101,6 +101,17 @@
                 </ul>
 
                 <div class="d-flex align-items-center gap-2">
+                    <!-- Theo dõi đơn hàng (khi đã đăng nhập) -->
+                    <a sec:authorize="isAuthenticated()" th:href="@{/orders}"
+                       class="btn btn-outline-warning position-relative rounded-pill px-3 py-1 me-1">
+                        <i class="bi bi-truck me-1"></i> Đơn hàng
+                        <span th:if="${activeOrderCount != null and activeOrderCount > 0}"
+                              class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark"
+                              th:text="${activeOrderCount}">
+                            0
+                        </span>
+                    </a>
+
                     <!-- Giỏ hàng -->
                     <a th:href="@{/cart}" class="btn btn-outline-light position-relative rounded-pill px-3 py-1 me-2">
                         <i class="bi bi-cart3 me-1"></i> Giỏ hàng

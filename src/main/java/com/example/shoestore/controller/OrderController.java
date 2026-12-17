@@ -2,6 +2,7 @@ package com.example.shoestore.controller;
 
 import com.example.shoestore.model.Cart;
 import com.example.shoestore.model.Order;
+import com.example.shoestore.model.OrderStatus;
 import com.example.shoestore.security.CustomUserDetails;
 import com.example.shoestore.service.CartService;
 import com.example.shoestore.service.OrderService;
@@ -83,16 +84,27 @@ public class OrderController {
     }
 
     /**
-     * Danh sách lịch sử đơn hàng của người dùng
+     * Danh sách lịch sử & theo dõi đơn hàng của người dùng
      */
     @GetMapping("/orders")
-    public String listOrders(@AuthenticationPrincipal CustomUserDetails userDetails, Model model) {
+    public String listOrders(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestParam(value = "status", required = false) OrderStatus status,
+            @RequestParam(value = "keyword", required = false) String keyword,
+            Model model) {
         if (userDetails == null) {
             return "redirect:/login";
         }
 
-        List<Order> orders = orderService.getOrdersByUserId(userDetails.getId());
-        model.addAttribute("orders", orders);
+        List<Order> allUserOrders = orderService.getOrdersByUserId(userDetails.getId());
+        List<Order> filteredOrders = orderService.filterOrdersForUser(allUserOrders, status, keyword);
+
+        model.addAttribute("orders", filteredOrders);
+        model.addAttribute("totalOrdersCount", allUserOrders.size());
+        model.addAttribute("statusCounts", orderService.getStatusCounts(allUserOrders));
+        model.addAttribute("selectedStatus", status);
+        model.addAttribute("allStatuses", OrderStatus.values());
+        model.addAttribute("keyword", keyword != null ? keyword : "");
 
         return "orders";
     }
