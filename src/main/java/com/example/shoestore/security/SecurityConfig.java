@@ -38,6 +38,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
+            .csrf(csrf -> csrf.ignoringRequestMatchers("/webhooks/sepay"))
             .authorizeHttpRequests(auth -> auth
                 // Tài nguyên tĩnh và các trang công khai (gồm xác thực email & OAuth2)
                 .requestMatchers(
@@ -53,6 +54,7 @@ public class SecurityConfig {
                     "/js/**",
                     "/images/**",
                     "/uploads/**",
+                    "/webhooks/sepay",
                     "/error",
                     "/favicon.ico"
                 ).permitAll()

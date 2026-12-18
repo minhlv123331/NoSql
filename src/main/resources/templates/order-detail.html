@@ -237,18 +237,88 @@
                     </div>
                 </div>
 
-                <!-- Hướng dẫn chuyển khoản nếu chọn BANK_TRANSFER và đang PENDING -->
-                <div th:if="${order.paymentMethod != 'COD' and order.status.name() == 'PENDING'}"
+                <!-- Thanh toán chuyển khoản đang chờ -->
+                <div th:if="${order.paymentPending}"
                      class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-primary-subtle bg-opacity-25">
                     <h6 class="fw-bold text-dark mb-2">
-                        <i class="bi bi-bank text-primary me-1"></i> Hướng Dẫn Chuyển Khoản Thanh Toán
+                        <i class="bi bi-bank text-primary me-1"></i> Chờ Thanh Toán Chuyển Khoản
                     </h6>
                     <div class="small text-secondary">
-                        <div>- Ngân hàng: <strong>MBBank (Ngân hàng Quân Đội)</strong></div>
-                        <div>- Số tài khoản: <strong>8888 6666 9999</strong></div>
-                        <div>- Tên chủ TK: <strong>CỬA HÀNG GIÀY SNEAKPEAK</strong></div>
-                        <div>- Số tiền: <strong class="text-danger" th:text="${#numbers.formatDecimal(order.totalAmount, 0, 'POINT', 0, 'COMMA')} + ' đ'">0 đ</strong></div>
-                        <div>- Nội dung CK: <strong class="text-primary" th:text="${order.orderCode} + ' - ' + ${order.customerPhone}">SP-ABC123</strong></div>
+                        <div>Hoàn tất chuyển khoản bằng QR để hệ thống tự xác nhận giao dịch.</div>
+                        <button type="button" class="btn btn-primary btn-sm mt-3"
+                                data-bs-toggle="modal" data-bs-target="#bankPaymentModal">
+                            <i class="bi bi-qr-code me-1"></i> Mở mã QR thanh toán
+                        </button>
+                    </div>
+                </div>
+
+                <div th:if="${order.paymentPaid}" id="paymentSuccessBanner"
+                     class="alert alert-success d-flex align-items-center gap-2 mb-4" role="status">
+                    <i class="bi bi-check-circle-fill fs-5"></i>
+                    <span>Thanh toán chuyển khoản đã được xác nhận.</span>
+                </div>
+
+                <div th:if="${order.paymentPending}" class="modal fade" id="bankPaymentModal" tabindex="-1"
+                     aria-labelledby="bankPaymentModalTitle" aria-hidden="true"
+                     data-bs-backdrop="static" data-bs-keyboard="false"
+                     th:data-show-on-load="${showPaymentModal}"
+                     th:data-status-url="@{/orders/{id}/payment-status(id=${order.id})}"
+                     th:data-tracking-url="@{/orders/{id}(id=${order.id})}">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content border-0 rounded-4 shadow">
+                            <div class="modal-header border-0 pb-0">
+                                <h5 class="modal-title fw-bold" id="bankPaymentModalTitle">
+                                    <i class="bi bi-qr-code-scan text-primary me-2"></i>Quét mã để thanh toán
+                                </h5>
+                            </div>
+                            <div class="modal-body text-center">
+                                <p class="text-muted small mb-3">Mở ứng dụng ngân hàng, quét QR và kiểm tra thông tin trước khi chuyển.</p>
+                                <img th:src="${paymentQrUrl}" alt="Mã QR thanh toán VPBank"
+                                     class="img-fluid border rounded-3 mb-3" style="max-width: 280px;"
+                                     onerror="this.classList.add('d-none'); document.getElementById('paymentQrError').classList.remove('d-none');">
+                                <div id="paymentQrError" class="alert alert-warning d-none" role="alert">
+                                    Chưa tải được mã QR. Bạn vẫn có thể chuyển khoản theo thông tin bên dưới.
+                                </div>
+                                <div class="text-start bg-light rounded-3 p-3 small">
+                                    <div class="d-flex justify-content-between gap-3 mb-2">
+                                        <span class="text-muted">Ngân hàng</span>
+                                        <strong th:text="${paymentBankName}">VPBank</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between gap-3 mb-2">
+                                        <span class="text-muted">Số tài khoản</span>
+                                        <strong th:text="${paymentBankAccount}">279740278</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between gap-3 mb-2">
+                                        <span class="text-muted">Số tiền</span>
+                                        <strong class="text-danger"
+                                                th:text="${#numbers.formatDecimal(order.totalAmount, 0, 'POINT', 0, 'COMMA')} + ' đ'">0 đ</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between gap-3">
+                                        <span class="text-muted">Nội dung chuyển khoản</span>
+                                        <strong class="text-primary text-end" th:text="${order.orderCode}">SP-ABC123</strong>
+                                    </div>
+                                </div>
+                                <div id="paymentWaitingStatus" class="small text-muted mt-3" aria-live="polite">
+                                    <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                                    Đang chờ SePay xác nhận tiền vào tài khoản...
+                                </div>
+                                <div id="paymentCheckError" class="alert alert-warning small d-none mt-3" role="status">
+                                    Chưa kiểm tra được trạng thái thanh toán. Trang sẽ tiếp tục thử lại.
+                                </div>
+                                <div id="paymentSuccessStatus" class="alert alert-success d-none mt-3 mb-0" role="status">
+                                    <i class="bi bi-check-circle-fill me-1"></i>
+                                    Đã nhận thanh toán! Đang chuyển tới trang theo dõi đơn hàng...
+                                </div>
+                            </div>
+                            <div class="modal-footer border-0 pt-0">
+                                <form th:action="@{/checkout/orders/{id}/cancel-payment(id=${order.id})}" method="post"
+                                      onsubmit="return confirm('Bạn có chắc muốn hủy đơn chưa thanh toán không?');">
+                                    <button type="submit" class="btn btn-outline-danger">
+                                        <i class="bi bi-x-circle me-1"></i> Hủy đơn chưa thanh toán
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -323,5 +393,52 @@
 
     <!-- Footer -->
     <div th:replace="~{fragments/footer :: footer}"></div>
+    <script th:if="${order.paymentPending}">
+        document.addEventListener('DOMContentLoaded', function () {
+            const modalElement = document.getElementById('bankPaymentModal');
+            const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+            const waitingStatus = document.getElementById('paymentWaitingStatus');
+            const checkError = document.getElementById('paymentCheckError');
+            const successStatus = document.getElementById('paymentSuccessStatus');
+            const paymentSuccessBanner = document.getElementById('paymentSuccessBanner');
+            let redirecting = false;
+
+            if (modalElement.dataset.showOnLoad === 'true') {
+                modal.show();
+            }
+
+            async function checkPaymentStatus() {
+                try {
+                    const response = await fetch(modalElement.dataset.statusUrl, {
+                        headers: { 'Accept': 'application/json' },
+                        cache: 'no-store'
+                    });
+                    if (!response.ok) {
+                        throw new Error('Payment status request failed: ' + response.status);
+                    }
+
+                    const result = await response.json();
+                    checkError.classList.add('d-none');
+                    if (result.paid && !redirecting) {
+                        redirecting = true;
+                        waitingStatus.classList.add('d-none');
+                        successStatus.classList.remove('d-none');
+                        if (paymentSuccessBanner) {
+                            paymentSuccessBanner.classList.remove('d-none');
+                        }
+                        window.setTimeout(function () {
+                            window.location.assign(modalElement.dataset.trackingUrl);
+                        }, 1800);
+                    }
+                } catch (error) {
+                    console.error('Unable to check transfer status.', error);
+                    checkError.classList.remove('d-none');
+                }
+            }
+
+            checkPaymentStatus();
+            window.setInterval(checkPaymentStatus, 3000);
+        });
+    </script>
 </body>
 </html>

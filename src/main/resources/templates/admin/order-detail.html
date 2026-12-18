@@ -161,6 +161,13 @@
                             <span th:unless="${order.paymentMethod == 'COD'}">
                                 <i class="bi bi-bank text-primary me-1"></i> Chuyển khoản ngân hàng
                             </span>
+                            <div th:if="${order.paymentMethod == 'BANK_TRANSFER'}" class="mt-2">
+                                <span th:if="${order.paymentPaid}" class="badge bg-success">Đã thanh toán</span>
+                                <span th:if="${order.paymentPending}" class="badge bg-warning text-dark">Chờ thanh toán</span>
+                                <span th:if="${order.paymentStatus == null}" class="badge bg-secondary">Chưa xác định</span>
+                                <div th:if="${order.paidAt != null}" class="text-muted mt-1"
+                                     th:text="'Xác nhận lúc ' + ${#temporals.format(order.paidAt, 'dd/MM/yyyy HH:mm:ss')}"></div>
+                            </div>
                         </div>
 
                         <div class="text-muted small">

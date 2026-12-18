@@ -14,6 +14,7 @@ public interface OrderRepository extends MongoRepository<Order, String> {
     List<Order> findByUserIdOrderByCreatedAtDesc(String userId);
     List<Order> findAllByOrderByCreatedAtDesc();
     List<Order> findByStatusOrderByCreatedAtDesc(OrderStatus status);
+    Optional<Order> findByOrderCode(String orderCode);
     Optional<Order> findByIdAndUserId(String id, String userId);
     long countByStatus(OrderStatus status);
     long countByUserIdAndStatusIn(String userId, Collection<OrderStatus> statuses);

@@ -5,13 +5,21 @@ import com.example.shoestore.model.CartItem;
 import com.example.shoestore.model.Order;
 import com.example.shoestore.model.OrderItem;
 import com.example.shoestore.model.OrderStatus;
+import com.example.shoestore.model.PaymentStatus;
 import com.example.shoestore.model.Shoe;
 import com.example.shoestore.model.ShoeVariant;
 import com.example.shoestore.repository.OrderRepository;
 import com.example.shoestore.repository.ShoeRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -28,12 +36,19 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final CartService cartService;
     private final ShoeRepository shoeRepository;
+    private final MongoTemplate mongoTemplate;
 
     @Autowired
-    public OrderService(OrderRepository orderRepository, CartService cartService, ShoeRepository shoeRepository) {
+    public OrderService(OrderRepository orderRepository, CartService cartService, ShoeRepository shoeRepository,
+                        MongoTemplate mongoTemplate) {
         this.orderRepository = orderRepository;
         this.cartService = cartService;
         this.shoeRepository = shoeRepository;
+        this.mongoTemplate = mongoTemplate;
+    }
+
+    public OrderService(OrderRepository orderRepository, CartService cartService, ShoeRepository shoeRepository) {
+        this(orderRepository, cartService, shoeRepository, null);
     }
 
     /**
@@ -41,6 +56,13 @@ public class OrderService {
      */
     public Order placeOrder(String userId, String customerName, String customerPhone,
                            String shippingAddress, String note, String paymentMethod) {
+
+        String normalizedPaymentMethod = paymentMethod == null
+                ? "COD"
+                : paymentMethod.trim().toUpperCase(Locale.ROOT);
+        if (!"COD".equals(normalizedPaymentMethod) && !"BANK_TRANSFER".equals(normalizedPaymentMethod)) {
+            throw new IllegalArgumentException("Phương thức thanh toán không hợp lệ!");
+        }
 
         if (customerName == null || customerName.trim().isEmpty() ||
             customerPhone == null || customerPhone.trim().isEmpty() ||
@@ -105,7 +127,9 @@ public class OrderService {
                 .customerPhone(customerPhone.trim())
                 .shippingAddress(shippingAddress.trim())
                 .note(note != null ? note.trim() : "")
-                .paymentMethod(paymentMethod != null ? paymentMethod : "COD")
+                .paymentMethod(normalizedPaymentMethod)
+                .paymentStatus("BANK_TRANSFER".equals(normalizedPaymentMethod)
+                        ? PaymentStatus.PENDING : PaymentStatus.NOT_REQUIRED)
                 .status(OrderStatus.PENDING)
                 .items(orderItems)
                 .totalAmount(cart.getTotalAmount())
@@ -120,6 +144,65 @@ public class OrderService {
         cartService.clearCart(userId);
 
         return savedOrder;
+    }
+
+    public PaymentConfirmationResult confirmBankTransfer(String orderCode, BigDecimal transferAmount,
+                                                          Long transactionId) {
+        if (orderCode == null || transferAmount == null || transactionId == null) {
+            return PaymentConfirmationResult.UNMATCHED;
+        }
+
+        Order order = orderRepository.findByOrderCode(orderCode).orElse(null);
+        if (order == null || !"BANK_TRANSFER".equals(order.getPaymentMethod())
+                || BigDecimal.valueOf(order.getTotalAmount()).setScale(0, RoundingMode.HALF_UP)
+                .compareTo(transferAmount) != 0) {
+            return PaymentConfirmationResult.UNMATCHED;
+        }
+        if (order.isPaymentPaid()) {
+            return transactionId.equals(order.getPaymentTransactionId())
+                    ? PaymentConfirmationResult.ALREADY_PAID
+                    : PaymentConfirmationResult.UNMATCHED;
+        }
+        if (!order.isPaymentPending()) {
+            return PaymentConfirmationResult.UNMATCHED;
+        }
+
+        LocalDateTime paidAt = LocalDateTime.now();
+        if (mongoTemplate == null) {
+            order.setPaymentStatus(PaymentStatus.PAID);
+            order.setPaymentTransactionId(transactionId);
+            order.setPaidAt(paidAt);
+            orderRepository.save(order);
+            return PaymentConfirmationResult.PAID;
+        }
+
+        Query pendingOrder = Query.query(Criteria.where("id").is(order.getId())
+                .and("paymentMethod").is("BANK_TRANSFER")
+                .and("paymentStatus").is(PaymentStatus.PENDING));
+        Update paymentUpdate = new Update()
+                .set("paymentStatus", PaymentStatus.PAID)
+                .set("paymentTransactionId", transactionId)
+                .set("paidAt", paidAt);
+        Order updatedOrder = mongoTemplate.findAndModify(
+                pendingOrder,
+                paymentUpdate,
+                FindAndModifyOptions.options().returnNew(true),
+                Order.class);
+        if (updatedOrder != null) {
+            return PaymentConfirmationResult.PAID;
+        }
+
+        return orderRepository.findById(order.getId())
+                .filter(updated -> updated.isPaymentPaid()
+                        && transactionId.equals(updated.getPaymentTransactionId()))
+                .map(ignored -> PaymentConfirmationResult.ALREADY_PAID)
+                .orElse(PaymentConfirmationResult.UNMATCHED);
+    }
+
+    public enum PaymentConfirmationResult {
+        PAID,
+        ALREADY_PAID,
+        UNMATCHED
     }
 
     /**
