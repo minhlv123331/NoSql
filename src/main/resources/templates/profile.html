@@ -125,7 +125,50 @@
                                     </div>
                                     <div class="col-12">
                                         <label class="form-label small fw-bold text-secondary">Địa chỉ giao hàng mặc định</label>
-                                        <textarea name="address" class="form-control" rows="2" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành..." th:text="${user.address}"></textarea>
+                                        <div id="addressLookupError" class="alert alert-warning py-2 small d-none" role="alert">
+                                            Không tải được danh sách địa chỉ. Vui lòng tải lại trang hoặc thử lại sau.
+                                        </div>
+                                        <div class="row g-3">
+                                            <div class="col-md-6">
+                                                <label for="provinceSearch" class="form-label small">Tỉnh/Thành phố</label>
+                                                <div class="position-relative">
+                                                    <input id="provinceSearch" type="search" class="form-control"
+                                                           placeholder="Nhập để tìm tỉnh/thành..." autocomplete="off"
+                                                           role="combobox" aria-autocomplete="list" aria-expanded="false"
+                                                           aria-controls="provinceOptions">
+                                                    <div id="provinceOptions" class="list-group position-absolute w-100 shadow-sm d-none"
+                                                         role="listbox" style="z-index: 1050; max-height: 220px; overflow-y: auto;"></div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="districtSearch" class="form-label small">Quận/Huyện</label>
+                                                <div class="position-relative">
+                                                    <input id="districtSearch" type="search" class="form-control"
+                                                           placeholder="Chọn tỉnh/thành trước" autocomplete="off"
+                                                           role="combobox" aria-autocomplete="list" aria-expanded="false"
+                                                           aria-controls="districtOptions" disabled>
+                                                    <div id="districtOptions" class="list-group position-absolute w-100 shadow-sm d-none"
+                                                         role="listbox" style="z-index: 1050; max-height: 220px; overflow-y: auto;"></div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="wardSearch" class="form-label small">Phường/Xã</label>
+                                                <div class="position-relative">
+                                                    <input id="wardSearch" type="search" class="form-control"
+                                                           placeholder="Chọn quận/huyện trước" autocomplete="off"
+                                                           role="combobox" aria-autocomplete="list" aria-expanded="false"
+                                                           aria-controls="wardOptions" disabled>
+                                                    <div id="wardOptions" class="list-group position-absolute w-100 shadow-sm d-none"
+                                                         role="listbox" style="z-index: 1050; max-height: 220px; overflow-y: auto;"></div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label for="streetAddress" class="form-label small">Số nhà, tên đường</label>
+                                                <input type="text" id="streetAddress" class="form-control"
+                                                       placeholder="Ví dụ: 123 Nguyễn Huệ">
+                                            </div>
+                                        </div>
+                                        <input type="hidden" name="address" id="fullAddress" th:value="${user.address}">
                                     </div>
                                 </div>
 
@@ -188,6 +231,17 @@
             const avatarUrlInput = document.getElementById('avatarUrlInput');
             const previewImg = document.getElementById('profileAvatarPreview');
             const fallbackIcon = document.getElementById('profileAvatarFallback');
+            const addressForm = document.querySelector('form[action$="/profile/update"]');
+            const provinceSearch = document.getElementById('provinceSearch');
+            const districtSearch = document.getElementById('districtSearch');
+            const wardSearch = document.getElementById('wardSearch');
+            const streetAddress = document.getElementById('streetAddress');
+            const fullAddress = document.getElementById('fullAddress');
+            const addressLookupError = document.getElementById('addressLookupError');
+            let provinces = [];
+            let selectedProvince = null;
+            let selectedDistrict = null;
+            let selectedWard = null;
 
             function showPreview(src) {
                 if (previewImg) {
@@ -218,6 +272,245 @@
                         showPreview(val);
                     }
                 });
+            }
+
+            function normalizeLocationName(value) {
+                return value.normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .toLowerCase()
+                    .replace(/đ/g, 'd')
+                    .replace(/^(thanh pho|tinh|quan|huyen|thi xa|phuong|xa|thi tran|tp\.?|q\.?|tx\.?|p\.?)\s*/, '')
+                    .trim();
+            }
+
+            function findLocation(items, value) {
+                const normalizedValue = normalizeLocationName(value);
+                return items.find(function (item) {
+                    return normalizeLocationName(item.name) === normalizedValue;
+                });
+            }
+
+            function hideOptions(input, list) {
+                list.classList.add('d-none');
+                input.setAttribute('aria-expanded', 'false');
+            }
+
+            function showMatches(input, list, items, onSelect) {
+                const query = normalizeLocationName(input.value);
+                list.replaceChildren();
+                if (!query) {
+                    hideOptions(input, list);
+                    return;
+                }
+
+                const matches = items.filter(function (item) {
+                    return normalizeLocationName(item.name).includes(query);
+                }).slice(0, 30);
+
+                if (matches.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'list-group-item small text-muted';
+                    empty.textContent = 'Không tìm thấy kết quả';
+                    list.appendChild(empty);
+                } else {
+                    matches.forEach(function (item) {
+                        const option = document.createElement('button');
+                        option.type = 'button';
+                        option.className = 'list-group-item list-group-item-action';
+                        option.setAttribute('role', 'option');
+                        option.textContent = item.name;
+                        option.addEventListener('mousedown', function (event) {
+                            event.preventDefault();
+                        });
+                        option.addEventListener('click', function () {
+                            input.value = item.name;
+                            hideOptions(input, list);
+                            onSelect(item);
+                        });
+                        list.appendChild(option);
+                    });
+                }
+
+                list.classList.remove('d-none');
+                input.setAttribute('aria-expanded', 'true');
+            }
+
+            function createSearchableLocation(input, list, getItems, onSelect, onEdit) {
+                input.addEventListener('input', function () {
+                    onEdit();
+                    showMatches(input, list, getItems(), onSelect);
+                });
+                input.addEventListener('focus', function () {
+                    showMatches(input, list, getItems(), onSelect);
+                });
+                input.addEventListener('keydown', function (event) {
+                    if (event.key === 'Escape') {
+                        hideOptions(input, list);
+                    } else if (event.key === 'ArrowDown') {
+                        const firstOption = list.querySelector('[role="option"]');
+                        if (firstOption) {
+                            event.preventDefault();
+                            firstOption.focus();
+                        }
+                    }
+                });
+                document.addEventListener('click', function (event) {
+                    if (!input.parentElement.contains(event.target)) {
+                        hideOptions(input, list);
+                    }
+                });
+            }
+
+            function updateFullAddress() {
+                const parts = [
+                    streetAddress.value.trim(),
+                    selectedWard && selectedWard.name,
+                    selectedDistrict && selectedDistrict.name,
+                    selectedProvince && selectedProvince.name
+                ].filter(Boolean);
+                fullAddress.value = parts.join(', ');
+            }
+
+            function setLocationValidity(input, selectedLocation, label) {
+                const hasUnselectedText = input.value.trim() && !selectedLocation;
+                input.setCustomValidity(hasUnselectedText
+                    ? 'Vui lòng chọn ' + label + ' từ danh sách gợi ý.'
+                    : '');
+            }
+
+            function restoreSavedAddress() {
+                const parts = fullAddress.value.split(',').map(function (part) {
+                    return part.trim();
+                }).filter(Boolean);
+                if (!parts.length) {
+                    return;
+                }
+
+                selectedProvince = findLocation(provinces, parts[parts.length - 1]);
+                if (!selectedProvince) {
+                    streetAddress.value = fullAddress.value;
+                    return;
+                }
+                provinceSearch.value = selectedProvince.name;
+
+                selectedDistrict = parts.length > 1
+                    ? findLocation(selectedProvince.districts || [], parts[parts.length - 2])
+                    : null;
+                if (selectedDistrict) {
+                    districtSearch.disabled = false;
+                    districtSearch.placeholder = 'Nhập để tìm quận/huyện...';
+                    districtSearch.value = selectedDistrict.name;
+                    selectedWard = parts.length > 2
+                        ? findLocation(selectedDistrict.wards || [], parts[parts.length - 3])
+                        : null;
+                }
+
+                if (selectedWard) {
+                    wardSearch.disabled = false;
+                    wardSearch.placeholder = 'Nhập để tìm phường/xã...';
+                    wardSearch.value = selectedWard.name;
+                    streetAddress.value = parts.slice(0, -3).join(', ');
+                } else if (selectedDistrict) {
+                    streetAddress.value = parts.slice(0, -2).join(', ');
+                } else {
+                    streetAddress.value = parts.slice(0, -1).join(', ');
+                }
+            }
+
+            if (addressForm && provinceSearch && districtSearch && wardSearch && streetAddress && fullAddress) {
+                createSearchableLocation(
+                    provinceSearch,
+                    document.getElementById('provinceOptions'),
+                    function () { return provinces; },
+                    function (province) {
+                        selectedProvince = province;
+                        selectedDistrict = null;
+                        selectedWard = null;
+                        districtSearch.disabled = false;
+                        districtSearch.placeholder = 'Nhập để tìm quận/huyện...';
+                        districtSearch.value = '';
+                        wardSearch.disabled = true;
+                        wardSearch.placeholder = 'Chọn quận/huyện trước';
+                        wardSearch.value = '';
+                        updateFullAddress();
+                    },
+                    function () {
+                        selectedProvince = null;
+                        selectedDistrict = null;
+                        selectedWard = null;
+                        districtSearch.disabled = true;
+                        districtSearch.placeholder = 'Chọn tỉnh/thành trước';
+                        districtSearch.value = '';
+                        wardSearch.disabled = true;
+                        wardSearch.placeholder = 'Chọn quận/huyện trước';
+                        wardSearch.value = '';
+                        updateFullAddress();
+                    }
+                );
+                createSearchableLocation(
+                    districtSearch,
+                    document.getElementById('districtOptions'),
+                    function () { return selectedProvince ? selectedProvince.districts || [] : []; },
+                    function (district) {
+                        selectedDistrict = district;
+                        selectedWard = null;
+                        wardSearch.disabled = false;
+                        wardSearch.placeholder = 'Nhập để tìm phường/xã...';
+                        wardSearch.value = '';
+                        updateFullAddress();
+                    },
+                    function () {
+                        selectedDistrict = null;
+                        selectedWard = null;
+                        wardSearch.disabled = true;
+                        wardSearch.placeholder = 'Chọn quận/huyện trước';
+                        wardSearch.value = '';
+                        updateFullAddress();
+                    }
+                );
+                createSearchableLocation(
+                    wardSearch,
+                    document.getElementById('wardOptions'),
+                    function () { return selectedDistrict ? selectedDistrict.wards || [] : []; },
+                    function (ward) {
+                        selectedWard = ward;
+                        updateFullAddress();
+                    },
+                    function () {
+                        selectedWard = null;
+                        updateFullAddress();
+                    }
+                );
+
+                streetAddress.addEventListener('input', updateFullAddress);
+                addressForm.addEventListener('submit', function (event) {
+                    setLocationValidity(provinceSearch, selectedProvince, 'tỉnh/thành phố');
+                    setLocationValidity(districtSearch, selectedDistrict, 'quận/huyện');
+                    setLocationValidity(wardSearch, selectedWard, 'phường/xã');
+                    updateFullAddress();
+                    if (!addressForm.reportValidity()) {
+                        event.preventDefault();
+                    }
+                });
+
+                fetch('https://provinces.open-api.vn/api/v1/?depth=3')
+                    .then(function (response) {
+                        if (!response.ok) {
+                            throw new Error('Không thể tải danh sách địa giới hành chính.');
+                        }
+                        return response.json();
+                    })
+                    .then(function (data) {
+                        provinces = data;
+                        restoreSavedAddress();
+                    })
+                    .catch(function () {
+                        addressLookupError.classList.remove('d-none');
+                        provinceSearch.disabled = true;
+                        districtSearch.disabled = true;
+                        wardSearch.disabled = true;
+                        streetAddress.value = fullAddress.value;
+                    });
             }
         });
     </script>
