@@ -178,7 +178,14 @@
                         <div sec:authorize="isAuthenticated()" class="dropdown">
                             <button class="btn btn-secondary dropdown-toggle rounded-pill px-3 py-1 d-flex align-items-center gap-2"
                                     type="button" id="userMenuButton" data-bs-toggle="dropdown" aria-expanded="false">
-                                <i class="bi bi-person-circle fs-5 text-warning"></i>
+                                <img th:if="${currentUserAvatar != null and !currentUserAvatar.isEmpty()}"
+                                     th:src="${currentUserAvatar}"
+                                     alt="Avatar"
+                                     class="rounded-circle border border-warning"
+                                     style="width: 24px; height: 24px; object-fit: cover;"
+                                     referrerpolicy="no-referrer">
+                                <i th:unless="${currentUserAvatar != null and !currentUserAvatar.isEmpty()}"
+                                   class="bi bi-person-circle fs-5 text-warning"></i>
                                 <span class="small fw-semibold" sec:authentication="name">User</span>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-3 mt-2" aria-labelledby="userMenuButton">

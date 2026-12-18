@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Xác Thực Email - SneakPeak')}">
+</head>
+<body class="d-flex flex-column min-vh-100">
+    <!-- Navbar -->
+    <div th:replace="~{fragments/header :: navbar}"></div>
+
+    <div class="container my-auto py-5">
+        <div class="row justify-content-center">
+            <div class="col-md-7 col-lg-5">
+                <div class="auth-card p-4 p-sm-5">
+                    <div class="text-center mb-4">
+                        <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-warning-subtle text-warning-emphasis mb-2"
+                             style="width: 64px; height: 64px;">
+                            <i class="bi bi-envelope-check-fill fs-2"></i>
+                        </div>
+                        <h3 class="fw-bold mt-2">Xác Thực Email</h3>
+                        <p class="text-muted small mb-0">
+                            Nhập mã OTP 6 chữ số đã được gửi tới email của bạn để kích hoạt tài khoản SneakPeak.
+                        </p>
+                    </div>
+
+                    <!-- Thông báo lỗi -->
+                    <div th:if="${errorMessage != null}" class="alert alert-danger py-2 small d-flex align-items-center mb-3" role="alert">
+                        <i class="bi bi-exclamation-circle-fill me-2 fs-5"></i>
+                        <span th:text="${errorMessage}"></span>
+                    </div>
+
+                    <!-- Cảnh báo gửi mail lỗi / thiếu cấu hình SMTP -->
+                    <div th:if="${mailWarning != null}" class="alert alert-warning py-2 small d-flex align-items-center mb-3" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+                        <span th:text="${mailWarning}"></span>
+                    </div>
+
+                    <!-- Thông báo thông tin / thành công -->
+                    <div th:if="${infoMessage != null}" class="alert alert-info py-2 small d-flex align-items-center mb-3" role="alert">
+                        <i class="bi bi-info-circle-fill me-2 fs-5"></i>
+                        <span th:text="${infoMessage}"></span>
+                    </div>
+                    <div th:if="${successMessage != null}" class="alert alert-success py-2 small d-flex align-items-center mb-3" role="alert">
+                        <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+                        <span th:text="${successMessage}"></span>
+                    </div>
+
+                    <!-- Form xác thực mã OTP 6 số -->
+                    <form th:action="@{/verify-email}" method="post" id="verifyOtpForm" novalidate>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-secondary">Email xác thực <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0"><i class="bi bi-envelope text-muted"></i></span>
+                                <input type="email" name="email" id="verifyEmailInput" th:value="${email}"
+                                       class="form-control border-start-0"
+                                       placeholder="name@example.com" required>
+                                <div class="invalid-feedback">Vui lòng nhập địa chỉ email hợp lệ.</div>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label small fw-bold text-secondary d-flex justify-content-between">
+                                <span>Mã OTP (6 chữ số) <span class="text-danger">*</span></span>
+                                <span class="text-muted fw-normal">Hiệu lực 10 phút</span>
+                            </label>
+                            <input type="text" name="otpCode" id="otpCodeInput"
+                                   class="form-control form-control-lg text-center fw-bold border-2"
+                                   style="letter-spacing: 0.45rem; font-size: 1.5rem;"
+                                   maxlength="6" minlength="6" inputmode="numeric" pattern="[0-9]{6}"
+                                   autocomplete="one-time-code" placeholder="••••••" required autofocus>
+                            <div class="invalid-feedback text-center">Vui lòng nhập đầy đủ 6 chữ số OTP.</div>
+                        </div>
+
+                        <button type="submit" class="btn btn-warning w-100 py-2 fw-bold text-dark rounded-3 shadow-sm mb-3">
+                            <i class="bi bi-shield-check me-1"></i> XÁC NHẬN KÍCH HOẠT
+                        </button>
+                    </form>
+
+                    <!-- Form gửi lại mã OTP có đếm ngược 60 giây -->
+                    <form th:action="@{/resend-code}" method="post" id="resendOtpForm" class="text-center">
+                        <input type="hidden" name="email" id="resendEmailHidden" th:value="${email}">
+                        <div class="small text-muted mb-2">Không nhận được mã hoặc mã đã hết hạn?</div>
+                        <button type="submit" id="btnResendOtp"
+                                class="btn btn-outline-dark btn-sm rounded-pill px-4 fw-semibold"
+                                th:data-cooldown="${cooldownSeconds != null ? cooldownSeconds : 0}">
+                            <i class="bi bi-arrow-clockwise me-1"></i> Gửi lại mã
+                        </button>
+                    </form>
+
+                    <hr class="my-4 opacity-25">
+
+                    <div class="d-flex justify-content-between small">
+                        <a th:href="@{/register}" class="text-decoration-none text-secondary">
+                            <i class="bi bi-arrow-left me-1"></i> Quay lại đăng ký
+                        </a>
+                        <a th:href="@{/login}" class="text-decoration-none fw-semibold text-primary">
+                            Đăng nhập ngay <i class="bi bi-arrow-right ms-1"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div th:replace="~{fragments/footer :: footer}"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const verifyForm = document.getElementById('verifyOtpForm');
+            const verifyEmailInput = document.getElementById('verifyEmailInput');
+            const resendEmailHidden = document.getElementById('resendEmailHidden');
+            const otpInput = document.getElementById('otpCodeInput');
+            const btnResend = document.getElementById('btnResendOtp');
+
+            // Chỉ cho phép nhập chữ số vào ô OTP
+            if (otpInput) {
+                otpInput.addEventListener('input', function () {
+                    this.value = this.value.replace(/\D/g, '').slice(0, 6);
+                });
+            }
+
+            // Đồng bộ email khi người dùng sửa trên form sang form Gửi lại mã
+            if (verifyEmailInput && resendEmailHidden) {
+                verifyEmailInput.addEventListener('input', function () {
+                    resendEmailHidden.value = this.value.trim();
+                });
+            }
+
+            // Validate form OTP phía client
+            if (verifyForm) {
+                verifyForm.addEventListener('submit', function (e) {
+                    if (!verifyForm.checkValidity()) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                    verifyForm.classList.add('was-validated');
+                });
+            }
+
+            // Bộ đếm ngược nút Gửi lại mã (60 giây)
+            if (btnResend) {
+                let remaining = parseInt(btnResend.getAttribute('data-cooldown') || '0', 10);
+
+                function renderButton() {
+                    if (remaining > 0) {
+                        btnResend.disabled = true;
+                        btnResend.innerHTML = `<i class="bi bi-hourglass-split me-1"></i> Gửi lại mã (${remaining}s)`;
+                    } else {
+                        btnResend.disabled = false;
+                        btnResend.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> Gửi lại mã';
+                    }
+                }
+
+                renderButton();
+                if (remaining > 0) {
+                    const timer = setInterval(function () {
+                        remaining -= 1;
+                        renderButton();
+                        if (remaining <= 0) {
+                            clearInterval(timer);
+                        }
+                    }, 1000);
+                }
+            }
+        });
+    </script>
+</body>
+</html>

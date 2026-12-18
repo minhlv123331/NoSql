@@ -17,16 +17,50 @@
                     </div>
 
                     <!-- Thông báo lỗi khi đăng nhập thất bại -->
-                    <div th:if="${param.error != null or errorMessage != null}" class="alert alert-danger py-2 small d-flex align-items-center mb-3" role="alert">
+                    <div th:if="${errorMessage != null or param.error != null}" class="alert alert-danger py-2 small d-flex align-items-center mb-3" role="alert">
                         <i class="bi bi-exclamation-circle-fill me-2 fs-5"></i>
                         <span th:text="${errorMessage != null ? errorMessage : 'Email hoặc mật khẩu không đúng!'}"></span>
                     </div>
 
-                    <!-- Thông báo khi vừa đăng xuất hoặc vừa đăng ký -->
-                    <div th:if="${param.logout != null or (param.registered != null and param.registered[0] == 'true') or successMessage != null}" 
+                    <!-- Thông báo khi tài khoản chưa xác thực email -->
+                    <div th:if="${unverifiedMessage != null or param.unverified != null}" class="alert alert-warning py-3 small mb-3" role="alert">
+                        <div class="d-flex align-items-start gap-2 mb-2">
+                            <i class="bi bi-shield-exclamation fs-5 text-warning-emphasis"></i>
+                            <div>
+                                <div class="fw-bold text-dark">Tài khoản chưa kích hoạt email</div>
+                                <div th:text="${unverifiedMessage != null ? unverifiedMessage : 'Vui lòng xác thực email trước khi đăng nhập.'}"></div>
+                            </div>
+                        </div>
+                        <a th:href="${unverifiedEmail != null} ? @{/verify-email(email=${unverifiedEmail})} : @{/verify-email}"
+                           class="btn btn-dark btn-sm w-100 rounded-3 fw-semibold">
+                            <i class="bi bi-envelope-check me-1"></i> Nhập mã xác nhận ngay
+                        </a>
+                    </div>
+
+                    <!-- Thông báo thành công (đăng xuất / đăng ký / xác thực thành công) -->
+                    <div th:if="${successMessage != null or param.logout != null or (param.registered != null and param.registered[0] == 'true') or (param.verified != null and param.verified[0] == 'true')}"
                          class="alert alert-success py-2 small d-flex align-items-center mb-3" role="alert">
                         <i class="bi bi-check-circle-fill me-2 fs-5"></i>
-                        <span th:text="${successMessage != null ? successMessage : (param.registered != null ? 'Đăng ký thành công! Mời bạn đăng nhập.' : 'Đăng xuất tài khoản thành công!')}"></span>
+                        <span th:text="${successMessage != null ? successMessage : (param.verified != null ? 'Xác thực email thành công! Mời bạn đăng nhập.' : (param.registered != null ? 'Đăng ký thành công! Mời bạn đăng nhập.' : 'Đăng xuất tài khoản thành công!'))}"></span>
+                    </div>
+
+                    <!-- Nút Tiếp tục với Google -->
+                    <a th:href="@{/oauth2/authorization/google}"
+                       class="btn btn-outline-dark w-100 py-2 fw-semibold rounded-3 d-flex align-items-center justify-content-center gap-2 mb-3">
+                        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.31-2.04 3.02l3.3 2.56c1.92-1.77 3.04-4.38 3.04-7.48 0-.72-.06-1.41-.19-2.08H12z"/>
+                            <path fill="#34A853" d="M12 22c2.75 0 5.06-.91 6.75-2.46l-3.3-2.56c-.91.61-2.08.98-3.45.98-2.65 0-4.9-1.79-5.7-4.2H2.89v2.64A10 10 0 0 0 12 22z"/>
+                            <path fill="#4A90E2" d="M6.3 13.76A5.99 5.99 0 0 1 5.98 12c0-.61.11-1.2.32-1.76V7.6H2.89A10 10 0 0 0 2 12c0 1.61.39 3.13 1.09 4.4l3.21-2.64z"/>
+                            <path fill="#FBBC05" d="M12 6.04c1.5 0 2.84.52 3.9 1.53l2.92-2.92C17.05 2.99 14.74 2 12 2a10 10 0 0 0-9.11 5.6l3.41 2.64c.8-2.41 3.05-4.2 5.7-4.2z"/>
+                        </svg>
+                        <span>Tiếp tục với Google</span>
+                    </a>
+
+                    <!-- Dải phân cách "hoặc" -->
+                    <div class="d-flex align-items-center my-3">
+                        <hr class="flex-grow-1 text-secondary opacity-25 m-0">
+                        <span class="px-3 text-muted small">hoặc</span>
+                        <hr class="flex-grow-1 text-secondary opacity-25 m-0">
                     </div>
 
                     <!-- Form Đăng Nhập -->
@@ -35,7 +69,7 @@
                             <label class="form-label small fw-bold text-secondary">Địa chỉ Email</label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light border-end-0"><i class="bi bi-envelope text-muted"></i></span>
-                                <input type="email" name="email" class="form-control border-start-0" 
+                                <input type="email" name="email" th:value="${unverifiedEmail}" class="form-control border-start-0"
                                        placeholder="name@example.com" required autofocus>
                             </div>
                         </div>
@@ -46,7 +80,7 @@
                             </div>
                             <div class="input-group">
                                 <span class="input-group-text bg-light border-end-0"><i class="bi bi-lock text-muted"></i></span>
-                                <input type="password" name="password" class="form-control border-start-0" 
+                                <input type="password" name="password" class="form-control border-start-0"
                                        placeholder="••••••••" required>
                             </div>
                         </div>
@@ -56,7 +90,7 @@
                         </button>
 
                         <div class="text-center small text-muted">
-                            Chưa có tài khoản? 
+                            Chưa có tài khoản?
                             <a th:href="@{/register}" class="fw-semibold text-decoration-none text-primary">Đăng ký ngay</a>
                         </div>
                     </form>

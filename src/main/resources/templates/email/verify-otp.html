@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mã xác nhận tài khoản SneakPeak</title>
+</head>
+<body style="margin:0; padding:0; background-color:#f1f5f9; font-family:'Segoe UI', Roboto, Arial, sans-serif; color:#1e293b;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9; padding:32px 16px;">
+        <tr>
+            <td align="center">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px; background-color:#ffffff; border-radius:16px; overflow:hidden; box-shadow:0 12px 30px rgba(15, 23, 42, 0.08); border:1px solid #e2e8f0;">
+                    <!-- Header tối + điểm nhấn vàng SneakPeak -->
+                    <tr>
+                        <td style="background:linear-gradient(135deg, #0f172a 0%, #1e293b 100%); padding:28px 32px; text-align:center;">
+                            <div style="font-size:26px; font-weight:800; letter-spacing:0.5px; color:#ffffff;">
+                                SNEAK<span style="color:#f59e0b;">PEAK</span>
+                            </div>
+                            <div style="font-size:12px; color:#94a3b8; margin-top:6px; letter-spacing:1px; text-transform:uppercase;">
+                                Xác thực tài khoản thành viên
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- Nội dung chính -->
+                    <tr>
+                        <td style="padding:32px;">
+                            <p style="margin:0 0 14px; font-size:16px; color:#0f172a;">
+                                Xin chào <strong th:text="${fullName}">bạn</strong>,
+                            </p>
+                            <p style="margin:0 0 22px; font-size:14px; line-height:1.65; color:#475569;">
+                                Cảm ơn bạn đã đăng ký tài khoản tại <strong>SneakPeak Store</strong>. Vui lòng sử dụng mã OTP gồm 6 chữ số bên dưới để hoàn tất kích hoạt email của bạn:
+                            </p>
+
+                            <!-- Hộp mã OTP nổi bật -->
+                            <div style="background-color:#0f172a; border-radius:14px; padding:22px 16px; text-align:center; margin:0 0 22px; border:2px solid #f59e0b;">
+                                <div style="font-size:11px; text-transform:uppercase; letter-spacing:2px; color:#cbd5e1; margin-bottom:8px;">
+                                    Mã xác nhận OTP
+                                </div>
+                                <div style="font-size:36px; font-weight:800; letter-spacing:10px; color:#fbbf24; font-family:'Courier New', monospace;"
+                                     th:text="${otpCode}">
+                                    123456
+                                </div>
+                            </div>
+
+                            <div style="background-color:#fffbeb; border-left:4px solid #f59e0b; padding:12px 16px; border-radius:8px; margin-bottom:20px; font-size:13px; color:#78350f; line-height:1.55;">
+                                ⏳ Mã có hiệu lực trong <strong th:text="${expiryMinutes} + ' phút'">10 phút</strong> và chỉ sử dụng được <strong>1 lần</strong>.<br>
+                                🔒 Tuyệt đối không chia sẻ mã này cho bất kỳ ai để bảo vệ tài khoản của bạn.
+                            </div>
+
+                            <p style="margin:0; font-size:13px; line-height:1.6; color:#64748b;">
+                                Nếu bạn không thực hiện yêu cầu đăng ký này, bạn có thể bỏ qua email này một cách an toàn.
+                            </p>
+                        </td>
+                    </tr>
+
+                    <!-- Footer -->
+                    <tr>
+                        <td style="background-color:#f8fafc; padding:18px 32px; border-top:1px solid #e2e8f0; text-align:center; font-size:12px; color:#64748b;">
+                            &copy; 2026 SneakPeak Store • Cửa hàng giày thể thao chính hãng
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>

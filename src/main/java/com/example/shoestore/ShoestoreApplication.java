@@ -5,11 +5,13 @@ import com.example.shoestore.model.ShoeVariant;
 import com.example.shoestore.model.User;
 import com.example.shoestore.repository.ShoeRepository;
 import com.example.shoestore.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -17,6 +19,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+@Slf4j
 @SpringBootApplication
 public class ShoestoreApplication {
 
@@ -25,13 +28,40 @@ public class ShoestoreApplication {
     }
 
     /**
-     * Khởi tạo 2 tài khoản mặc định (Admin và User test) nếu chưa tồn tại
+     * Cảnh báo sớm nếu thiếu cấu hình biến môi trường Google OAuth2 hoặc SMTP Gmail (không làm crash app).
+     */
+    @Bean
+    CommandLineRunner checkExternalAuthConfig(
+            @Value("${spring.security.oauth2.client.registration.google.client-id:}") String googleClientId,
+            @Value("${spring.security.oauth2.client.registration.google.client-secret:}") String googleClientSecret,
+            @Value("${spring.mail.username:}") String mailUsername,
+            @Value("${spring.mail.password:}") String mailPassword) {
+        return args -> {
+            if (googleClientId == null || googleClientId.isBlank() || "not-configured".equals(googleClientId)
+                    || googleClientSecret == null || googleClientSecret.isBlank() || "not-configured".equals(googleClientSecret)) {
+                log.warn("⚠️ Thiếu biến môi trường GOOGLE_CLIENT_ID hoặc GOOGLE_CLIENT_SECRET. Đăng nhập Google OAuth2 sẽ chưa hoạt động cho đến khi cấu hình.");
+            }
+            if (mailUsername == null || mailUsername.isBlank() || mailPassword == null || mailPassword.isBlank()) {
+                log.warn("⚠️ Thiếu biến môi trường MAIL_USERNAME hoặc MAIL_PASSWORD. Chức năng gửi mã OTP qua email sẽ báo chưa gửi được mã.");
+            }
+        };
+    }
+
+    /**
+     * Khởi tạo 2 tài khoản mặc định (Admin và User test) nếu chưa tồn tại,
+     * đồng thời đảm bảo set emailVerified = true cho tài khoản mẫu.
      */
     @Bean
     CommandLineRunner initUsers(UserRepository userRepo, PasswordEncoder encoder) {
         return args -> {
-            // 1. Tạo tài khoản Admin
-            if (!userRepo.existsByEmail("admin@gmail.com")) {
+            // 1. Tạo hoặc cập nhật trạng thái xác thực tài khoản Admin
+            userRepo.findByEmail("admin@gmail.com").ifPresentOrElse(admin -> {
+                if (admin.getEmailVerified() == null) {
+                    admin.setEmailVerified(true);
+                    if (admin.getProvider() == null) admin.setProvider("LOCAL");
+                    userRepo.save(admin);
+                }
+            }, () -> {
                 Set<String> adminRoles = new HashSet<>(Arrays.asList("ROLE_ADMIN", "ROLE_USER"));
                 User admin = User.builder()
                         .fullName("Quản Trị Viên (Admin)")
@@ -39,14 +69,22 @@ public class ShoestoreApplication {
                         .password(encoder.encode("123456"))
                         .phone("0988888888")
                         .address("Hà Nội, Việt Nam")
+                        .provider("LOCAL")
+                        .emailVerified(true)
                         .roles(adminRoles)
                         .build();
                 userRepo.save(admin);
                 System.out.println("✅ Đã tạo tài khoản Admin mẫu: admin@gmail.com / 123456");
-            }
+            });
 
-            // 2. Tạo tài khoản User test
-            if (!userRepo.existsByEmail("user@gmail.com")) {
+            // 2. Tạo hoặc cập nhật trạng thái xác thực tài khoản User test
+            userRepo.findByEmail("user@gmail.com").ifPresentOrElse(user -> {
+                if (user.getEmailVerified() == null) {
+                    user.setEmailVerified(true);
+                    if (user.getProvider() == null) user.setProvider("LOCAL");
+                    userRepo.save(user);
+                }
+            }, () -> {
                 Set<String> userRoles = new HashSet<>(List.of("ROLE_USER"));
                 User user = User.builder()
                         .fullName("Nguyễn Văn Khách Hàng")
@@ -54,11 +92,13 @@ public class ShoestoreApplication {
                         .password(encoder.encode("123456"))
                         .phone("0912345678")
                         .address("123 Nguyễn Huệ, TP. Hồ Chí Minh")
+                        .provider("LOCAL")
+                        .emailVerified(true)
                         .roles(userRoles)
                         .build();
                 userRepo.save(user);
                 System.out.println("✅ Đã tạo tài khoản User mẫu: user@gmail.com / 123456");
-            }
+            });
         };
     }
 

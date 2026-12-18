@@ -54,4 +54,15 @@ public class GlobalControllerAdvice {
         }
         return 0L;
     }
+
+    /**
+     * Tự động đưa avatar URL (nếu đăng nhập Google) vào Model của mọi View
+     */
+    @ModelAttribute("currentUserAvatar")
+    public String getCurrentUserAvatar(@AuthenticationPrincipal CustomUserDetails userDetails) {
+        if (userDetails != null && userDetails.getAvatarUrl() != null && !userDetails.getAvatarUrl().isBlank()) {
+            return userDetails.getAvatarUrl();
+        }
+        return null;
+    }
 }
