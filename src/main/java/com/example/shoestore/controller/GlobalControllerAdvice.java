@@ -3,8 +3,10 @@ package com.example.shoestore.controller;
 import com.example.shoestore.security.CustomUserDetails;
 import com.example.shoestore.service.CartService;
 import com.example.shoestore.service.OrderService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
@@ -18,6 +20,17 @@ public class GlobalControllerAdvice {
     public GlobalControllerAdvice(CartService cartService, OrderService orderService) {
         this.cartService = cartService;
         this.orderService = orderService;
+    }
+
+    /**
+     * Khởi tạo sẵn CSRF token trước khi render Thymeleaf nhằm tránh lỗi tạo session sau khi response đã commit
+     */
+    @ModelAttribute
+    public void preloadCsrfToken(HttpServletRequest request) {
+        CsrfToken token = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
+        if (token != null) {
+            token.getToken();
+        }
     }
 
     /**

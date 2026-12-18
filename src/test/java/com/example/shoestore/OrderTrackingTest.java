@@ -14,48 +14,129 @@ import com.example.shoestore.repository.ShoeRepository;
 import com.example.shoestore.security.CustomUserDetails;
 import com.example.shoestore.service.CartService;
 import com.example.shoestore.service.OrderService;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.expression.EvaluationContext;
+import org.springframework.expression.ExpressionParser;
+import org.springframework.expression.spel.standard.SpelExpressionParser;
+import org.springframework.expression.spel.support.StandardEvaluationContext;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.security.access.expression.SecurityExpressionHandler;
+import org.springframework.security.access.expression.SecurityExpressionRoot;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.FilterInvocation;
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.thymeleaf.extras.springsecurity6.dialect.SpringSecurityDialect;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.spring6.view.ThymeleafViewResolver;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
+import java.lang.reflect.Proxy;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@ExtendWith(MockitoExtension.class)
 class OrderTrackingTest {
 
-    @Mock
-    private OrderRepository orderRepository;
+    @Configuration
+    @EnableWebMvc
+    static class TestMvcConfig implements WebMvcConfigurer {
+        static OrderService orderServiceBean;
+        static SpringTemplateEngine templateEngineBean;
 
-    @Mock
-    private CartService cartService;
+        @Bean
+        SecurityExpressionHandler<FilterInvocation> filterInvocationSecurityExpressionHandler() {
+            ExpressionParser parser = new SpelExpressionParser();
+            return new SecurityExpressionHandler<>() {
+                @Override
+                public ExpressionParser getExpressionParser() {
+                    return parser;
+                }
 
-    @Mock
-    private ShoeRepository shoeRepository;
+                @Override
+                public EvaluationContext createEvaluationContext(Authentication authentication, FilterInvocation invocation) {
+                    return new StandardEvaluationContext(new SecurityExpressionRoot(authentication) {});
+                }
+            };
+        }
 
-    @InjectMocks
-    private OrderService orderService;
+        @Bean
+        OrderController orderController() {
+            return new OrderController(orderServiceBean, null);
+        }
+
+        @Bean
+        ThymeleafViewResolver thymeleafViewResolver() {
+            ThymeleafViewResolver vr = new ThymeleafViewResolver();
+            vr.setTemplateEngine(templateEngineBean);
+            vr.setCharacterEncoding("UTF-8");
+            return vr;
+        }
+
+        @Override
+        public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
+            resolvers.add(new AuthenticationPrincipalArgumentResolver());
+        }
+    }
+
+    private static OrderRepository inMemoryOrderRepo(Map<String, Order> store) {
+        return (OrderRepository) Proxy.newProxyInstance(
+                OrderRepository.class.getClassLoader(),
+                new Class<?>[]{OrderRepository.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "save" -> {
+                        Order o = (Order) args[0];
+                        if (o.getId() == null) {
+                            o.setId("ord-new");
+                        }
+                        store.put(o.getId(), o);
+                        yield o;
+                    }
+                    case "findById" -> Optional.ofNullable(store.get(args[0]));
+                    case "findByIdAndUserId" -> Optional.ofNullable(store.get(args[0]))
+                            .filter(o -> args[1].equals(o.getUserId()));
+                    case "findByUserIdOrderByCreatedAtDesc" -> store.values().stream()
+                            .filter(o -> args[0].equals(o.getUserId()))
+                            .toList();
+                    default -> null;
+                }
+        );
+    }
+
+    private static ShoeRepository inMemoryShoeRepo(Map<String, Shoe> store) {
+        return (ShoeRepository) Proxy.newProxyInstance(
+                ShoeRepository.class.getClassLoader(),
+                new Class<?>[]{ShoeRepository.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "findById" -> Optional.ofNullable(store.get(args[0]));
+                    case "save" -> {
+                        Shoe s = (Shoe) args[0];
+                        store.put(s.getId(), s);
+                        yield s;
+                    }
+                    default -> null;
+                }
+        );
+    }
 
     @Test
     void orderProgressAndLegacyFallback_workCorrectly() {
@@ -81,6 +162,8 @@ class OrderTrackingTest {
 
     @Test
     void placeOrderAndUpdateStatus_recordTrackingHistory() {
+        Map<String, Order> orderStore = new HashMap<>();
+        Map<String, Shoe> shoeStore = new HashMap<>();
         Shoe shoe = Shoe.builder()
                 .id("shoe-1")
                 .name("Nike Air Force 1")
@@ -88,6 +171,7 @@ class OrderTrackingTest {
                 .price(2500000)
                 .variants(new ArrayList<>(List.of(new ShoeVariant("40", "Trắng", 5))))
                 .build();
+        shoeStore.put("shoe-1", shoe);
 
         Cart cart = Cart.builder()
                 .userId("user-1")
@@ -102,13 +186,23 @@ class OrderTrackingTest {
                         .build())))
                 .build();
 
-        when(cartService.getCartByUserId("user-1")).thenReturn(cart);
-        when(shoeRepository.findById("shoe-1")).thenReturn(Optional.of(shoe));
-        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> {
-            Order o = inv.getArgument(0);
-            o.setId("ord-new");
-            return o;
-        });
+        CartService stubCartService = new CartService(null, null) {
+            @Override
+            public Cart getCartByUserId(String userId) {
+                return cart;
+            }
+
+            @Override
+            public void clearCart(String userId) {
+                cart.getItems().clear();
+            }
+        };
+
+        OrderService orderService = new OrderService(
+                inMemoryOrderRepo(orderStore),
+                stubCartService,
+                inMemoryShoeRepo(shoeStore)
+        );
 
         Order placed = orderService.placeOrder("user-1", "Nguyễn Văn A", "0912345678", "Hà Nội", "", "COD");
         assertEquals(OrderStatus.PENDING, placed.getStatus());
@@ -116,8 +210,7 @@ class OrderTrackingTest {
         assertEquals(OrderStatus.PENDING, placed.getStatusHistory().get(0).getStatus());
         assertNotNull(placed.getPendingAt());
 
-        when(orderRepository.findById("ord-new")).thenReturn(Optional.of(placed));
-        Order confirmed = orderService.updateOrderStatus("ord-new", OrderStatus.CONFIRMED);
+        Order confirmed = orderService.updateOrderStatus(placed.getId(), OrderStatus.CONFIRMED);
         assertEquals(OrderStatus.CONFIRMED, confirmed.getStatus());
         assertEquals(2, confirmed.getStatusHistory().size());
         assertNotNull(confirmed.getConfirmedAt());
@@ -125,6 +218,7 @@ class OrderTrackingTest {
 
     @Test
     void filterOrdersAndStatusCounts_filterByStatusAndKeyword() {
+        OrderService orderService = new OrderService(null, null, null);
         Order o1 = Order.builder()
                 .orderCode("SP-AAA11111")
                 .status(OrderStatus.PENDING)
@@ -149,6 +243,33 @@ class OrderTrackingTest {
 
     @Test
     void orderTrackingTemplates_renderWithoutErrors() throws Exception {
+        Order order = Order.builder()
+                .id("ord-1")
+                .orderCode("SP-TRACK001")
+                .userId("user-1")
+                .customerName("Nguyễn Văn A")
+                .customerPhone("0912345678")
+                .shippingAddress("123 Nguyễn Huệ")
+                .paymentMethod("BANK_TRANSFER")
+                .status(OrderStatus.CONFIRMED)
+                .totalAmount(2890000)
+                .createdAt(LocalDateTime.now())
+                .items(List.of(OrderItem.builder()
+                        .shoeId("shoe-1")
+                        .shoeName("Nike Air Force 1")
+                        .brand("Nike")
+                        .size("40")
+                        .color("Trắng")
+                        .price(2890000)
+                        .quantity(1)
+                        .build()))
+                .build();
+        order.addStatusHistory(OrderStatus.PENDING, "Đơn hàng đã được tiếp nhận");
+        order.addStatusHistory(OrderStatus.CONFIRMED, "Cửa hàng đã xác nhận");
+
+        Map<String, Order> orderStore = Map.of("ord-1", order);
+        OrderService realOrderService = new OrderService(inMemoryOrderRepo(orderStore), null, null);
+
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
         resolver.setPrefix("templates/");
         resolver.setSuffix(".html");
@@ -159,17 +280,23 @@ class OrderTrackingTest {
         engine.setTemplateResolver(resolver);
         engine.addDialect(new SpringSecurityDialect());
 
-        ThymeleafViewResolver viewResolver = new ThymeleafViewResolver();
-        viewResolver.setTemplateEngine(engine);
-        viewResolver.setCharacterEncoding("UTF-8");
+        TestMvcConfig.orderServiceBean = realOrderService;
+        TestMvcConfig.templateEngineBean = engine;
 
-        OrderService realOrderService = new OrderService(orderRepository, cartService, shoeRepository);
-        OrderController controller = new OrderController(realOrderService, cartService);
+        AnnotationConfigWebApplicationContext wac = new AnnotationConfigWebApplicationContext();
+        wac.setServletContext(new MockServletContext());
+        wac.register(TestMvcConfig.class);
+        wac.refresh();
 
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
-                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
-                .setViewResolvers(viewResolver)
-                .build();
+        RequestMappingHandlerAdapter adapter = wac.getBean(RequestMappingHandlerAdapter.class);
+        List<HandlerMethodArgumentResolver> resolvers = new ArrayList<>();
+        resolvers.add(new AuthenticationPrincipalArgumentResolver());
+        if (adapter.getArgumentResolvers() != null) {
+            resolvers.addAll(adapter.getArgumentResolvers());
+        }
+        adapter.setArgumentResolvers(resolvers);
+
+        MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(wac).build();
 
         User user = User.builder()
                 .id("user-1")
@@ -183,43 +310,16 @@ class OrderTrackingTest {
         );
 
         try {
-            Order order = Order.builder()
-                    .id("ord-1")
-                    .orderCode("SP-TRACK001")
-                    .userId("user-1")
-                    .customerName("Nguyễn Văn A")
-                    .customerPhone("0912345678")
-                    .shippingAddress("123 Nguyễn Huệ")
-                    .paymentMethod("BANK_TRANSFER")
-                    .status(OrderStatus.CONFIRMED)
-                    .totalAmount(2890000)
-                    .createdAt(LocalDateTime.now())
-                    .items(List.of(OrderItem.builder()
-                            .shoeId("shoe-1")
-                            .shoeName("Nike Air Force 1")
-                            .brand("Nike")
-                            .size("40")
-                            .color("Trắng")
-                            .price(2890000)
-                            .quantity(1)
-                            .build()))
-                    .build();
-            order.addStatusHistory(OrderStatus.PENDING, "Đơn hàng đã được tiếp nhận");
-            order.addStatusHistory(OrderStatus.CONFIRMED, "Cửa hàng đã xác nhận");
-
-            when(orderRepository.findByUserIdOrderByCreatedAtDesc("user-1")).thenReturn(List.of(order));
-            when(orderRepository.findByIdAndUserId("ord-1", "user-1")).thenReturn(Optional.of(order));
-
             mockMvc.perform(get("/orders"))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("Theo Dõi Đơn Hàng Của Tôi")))
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("SP-TRACK001")));
+                    .andExpect(content().string(Matchers.containsString("Theo Dõi Đơn Hàng Của Tôi")))
+                    .andExpect(content().string(Matchers.containsString("SP-TRACK001")));
 
             mockMvc.perform(get("/orders/ord-1").param("success", "true"))
                     .andExpect(status().isOk())
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("Tiến Trình Theo Dõi Đơn Hàng")))
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("SP-TRACK001")))
-                    .andExpect(content().string(org.hamcrest.Matchers.containsString("Nhật Ký Trạng Thái")));
+                    .andExpect(content().string(Matchers.containsString("Tiến Trình Theo Dõi Đơn Hàng")))
+                    .andExpect(content().string(Matchers.containsString("SP-TRACK001")))
+                    .andExpect(content().string(Matchers.containsString("Nhật Ký Trạng Thái")));
         } finally {
             SecurityContextHolder.clearContext();
         }
