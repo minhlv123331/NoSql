@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/header :: head('Hồ Sơ Cá Nhân - SneakPeak')}">
+</head>
+<body class="d-flex flex-column min-vh-100">
+    <!-- Navbar -->
+    <div th:replace="~{fragments/header :: navbar}"></div>
+
+    <div class="container my-4 my-lg-5 flex-grow-1">
+        <!-- Flash Messages -->
+        <div th:if="${errorMessage != null}" class="alert alert-danger alert-dismissible fade show mb-4 shadow-sm rounded-3" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+            <span th:text="${errorMessage}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        <div th:if="${successMessage != null}" class="alert alert-success alert-dismissible fade show mb-4 shadow-sm rounded-3" role="alert">
+            <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+            <span th:text="${successMessage}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+
+        <div class="row g-4">
+            <!-- CỘT TRÁI: CARD TÓM TẮT TÀI KHOẢN -->
+            <div class="col-lg-4">
+                <div class="card border-0 shadow-sm rounded-4 p-4 text-center bg-white">
+                    <div class="position-relative d-inline-block mx-auto mb-3">
+                        <div class="rounded-circle overflow-hidden border border-3 border-warning bg-dark d-flex align-items-center justify-content-center mx-auto"
+                             style="width: 112px; height: 112px;">
+                            <img id="profileAvatarPreview"
+                                 th:if="${user.avatarUrl != null and !user.avatarUrl.isEmpty()}"
+                                 th:src="${user.avatarUrl}"
+                                 alt="Avatar"
+                                 class="w-100 h-100 object-fit-cover"
+                                 referrerpolicy="no-referrer"
+                                 onerror="this.classList.add('d-none'); document.getElementById('profileAvatarFallback').classList.remove('d-none');">
+                            <i id="profileAvatarFallback"
+                               class="bi bi-person-fill text-warning display-4"
+                               th:classappend="${user.avatarUrl != null and !user.avatarUrl.isEmpty()} ? 'd-none' : ''"></i>
+                        </div>
+                    </div>
+
+                    <h5 class="fw-bold text-dark mb-1" th:text="${user.fullName}">Nguyễn Văn A</h5>
+                    <p class="text-muted small mb-3" th:text="${user.email}">user@example.com</p>
+
+                    <!-- Badges trạng thái -->
+                    <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+                        <span th:if="${user.isEmailVerifiedSafe()}" class="badge bg-success-subtle text-success-emphasis rounded-pill px-3 py-2">
+                            <i class="bi bi-patch-check-fill me-1"></i> Đã xác thực email
+                        </span>
+                        <span th:unless="${user.isEmailVerifiedSafe()}" class="badge bg-warning-subtle text-warning-emphasis rounded-pill px-3 py-2">
+                            <i class="bi bi-exclamation-circle-fill me-1"></i> Chưa xác thực email
+                        </span>
+
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill px-3 py-2">
+                            <i class="bi bi-shield-lock me-1"></i>
+                            <span th:text="${user.provider != null ? user.provider : 'LOCAL'}">LOCAL</span>
+                        </span>
+                    </div>
+
+                    <!-- Thống kê nhanh & Menu chuyển nhanh -->
+                    <div class="border-top pt-3 text-start">
+                        <div class="d-flex justify-content-between align-items-center mb-3 px-2">
+                            <span class="text-secondary small">Đơn hàng đã đặt</span>
+                            <span class="badge bg-dark rounded-pill px-3 py-1" th:text="${orderCount} + ' đơn'">0 đơn</span>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <a th:href="@{/orders}" class="btn btn-outline-dark rounded-3 text-start px-3 py-2 fw-semibold">
+                                <i class="bi bi-bag-check text-primary me-2"></i> Đơn hàng của tôi
+                            </a>
+                            <a th:href="@{/cart}" class="btn btn-outline-dark rounded-3 text-start px-3 py-2 fw-semibold">
+                                <i class="bi bi-cart3 text-warning me-2"></i> Giỏ hàng của tôi
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CỘT PHẢI: TAB CHUYỂN ĐỔI THÔNG TIN CÁ NHÂN & ĐỔI MẬT KHẨU -->
+            <div class="col-lg-8">
+                <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+                    <ul class="nav nav-pills mb-4 pb-3 border-bottom gap-2" id="profileTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link rounded-pill px-4 fw-semibold"
+                                    th:classappend="${activeTab != 'password'} ? 'active bg-dark text-white' : 'text-secondary'"
+                                    id="info-tab" data-bs-toggle="pill" data-bs-target="#info-pane" type="button" role="tab">
+                                <i class="bi bi-person-vcard me-2"></i> Thông tin cá nhân
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link rounded-pill px-4 fw-semibold"
+                                    th:classappend="${activeTab == 'password'} ? 'active bg-dark text-white' : 'text-secondary'"
+                                    id="password-tab" data-bs-toggle="pill" data-bs-target="#password-pane" type="button" role="tab">
+                                <i class="bi bi-key me-2"></i> Đổi mật khẩu
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content" id="profileTabsContent">
+                        <!-- TAB 1: THÔNG TIN CÁ NHÂN -->
+                        <div class="tab-pane fade"
+                             th:classappend="${activeTab != 'password'} ? 'show active' : ''"
+                             id="info-pane" role="tabpanel">
+                            <form th:action="@{/profile/update}" method="post" enctype="multipart/form-data">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-secondary">Họ và tên <span class="text-danger">*</span></label>
+                                        <input type="text" name="fullName" th:value="${user.fullName}" class="form-control" required>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-secondary">Email</label>
+                                        <input type="email" th:value="${user.email}" class="form-control bg-light" readonly>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-secondary">Số điện thoại</label>
+                                        <input type="tel" name="phone" th:value="${user.phone}" class="form-control" placeholder="0912345678">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-secondary">Ảnh đại diện (Tải file mới)</label>
+                                        <input type="file" name="avatarFile" id="avatarFileInput" accept="image/*" class="form-control">
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label small fw-bold text-secondary">Hoặc dán link ảnh đại diện (URL)</label>
+                                        <input type="url" name="avatarUrl" id="avatarUrlInput" th:value="${user.avatarUrl}" class="form-control" placeholder="https://...">
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label small fw-bold text-secondary">Địa chỉ giao hàng mặc định</label>
+                                        <textarea name="address" class="form-control" rows="2" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành..." th:text="${user.address}"></textarea>
+                                    </div>
+                                </div>
+
+                                <div class="mt-4 d-flex justify-content-end">
+                                    <button type="submit" class="btn btn-warning fw-bold text-dark px-4 py-2 rounded-3 shadow-sm">
+                                        <i class="bi bi-check2-circle me-1"></i> Lưu Thay Đổi
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- TAB 2: ĐỔI MẬT KHẨU -->
+                        <div class="tab-pane fade"
+                             th:classappend="${activeTab == 'password'} ? 'show active' : ''"
+                             id="password-pane" role="tabpanel">
+                            <!-- Tài khoản chỉ đăng nhập Google -->
+                            <div th:if="${user.isOAuth2OnlyAccount()}" class="alert alert-info border-0 rounded-3 d-flex align-items-start gap-3">
+                                <i class="bi bi-google fs-4 text-primary mt-1"></i>
+                                <div>
+                                    <h6 class="fw-bold mb-1">Tài khoản đăng nhập qua Google</h6>
+                                    <p class="small mb-0">
+                                        Bạn đang sử dụng tài khoản Google để đăng nhập SneakPeak nên không cần và không thể đổi mật khẩu cục bộ tại đây.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- Tài khoản có mật khẩu Local -->
+                            <form th:unless="${user.isOAuth2OnlyAccount()}" th:action="@{/profile/change-password}" method="post">
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold text-secondary">Mật khẩu hiện tại <span class="text-danger">*</span></label>
+                                    <input type="password" name="currentPassword" class="form-control" placeholder="••••••••" required>
+                                </div>
+                                <div class="row g-3 mb-4">
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-secondary">Mật khẩu mới (tối thiểu 6 ký tự) <span class="text-danger">*</span></label>
+                                        <input type="password" name="newPassword" minlength="6" class="form-control" placeholder="••••••••" required>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-secondary">Xác nhận mật khẩu mới <span class="text-danger">*</span></label>
+                                        <input type="password" name="confirmNewPassword" minlength="6" class="form-control" placeholder="••••••••" required>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex justify-content-end">
+                                    <button type="submit" class="btn btn-dark fw-semibold px-4 py-2 rounded-3 shadow-sm">
+                                        <i class="bi bi-shield-check me-1"></i> Cập Nhật Mật Khẩu
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const avatarFileInput = document.getElementById('avatarFileInput');
+            const avatarUrlInput = document.getElementById('avatarUrlInput');
+            const previewImg = document.getElementById('profileAvatarPreview');
+            const fallbackIcon = document.getElementById('profileAvatarFallback');
+
+            function showPreview(src) {
+                if (previewImg) {
+                    previewImg.src = src;
+                    previewImg.classList.remove('d-none');
+                }
+                if (fallbackIcon) {
+                    fallbackIcon.classList.add('d-none');
+                }
+            }
+
+            if (avatarFileInput) {
+                avatarFileInput.addEventListener('change', function () {
+                    if (this.files && this.files[0]) {
+                        const reader = new FileReader();
+                        reader.onload = function (e) {
+                            showPreview(e.target.result);
+                        };
+                        reader.readAsDataURL(this.files[0]);
+                    }
+                });
+            }
+
+            if (avatarUrlInput) {
+                avatarUrlInput.addEventListener('input', function () {
+                    const val = this.value.trim();
+                    if (val.startsWith('http://') || val.startsWith('https://') || val.startsWith('/uploads/')) {
+                        showPreview(val);
+                    }
+                });
+            }
+        });
+    </script>
+
+    <!-- Footer -->
+    <div th:replace="~{fragments/footer :: footer}"></div>
+</body>
+</html>
