@@ -22,15 +22,36 @@
                         <span th:text="${errorMessage}"></span>
                     </div>
 
+                    <!-- Nút Tiếp tục với Google -->
+                    <a th:href="@{/oauth2/authorization/google}"
+                       class="btn btn-outline-dark w-100 py-2 fw-semibold rounded-3 d-flex align-items-center justify-content-center gap-2 mb-3">
+                        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.31-2.04 3.02l3.3 2.56c1.92-1.77 3.04-4.38 3.04-7.48 0-.72-.06-1.41-.19-2.08H12z"/>
+                            <path fill="#34A853" d="M12 22c2.75 0 5.06-.91 6.75-2.46l-3.3-2.56c-.91.61-2.08.98-3.45.98-2.65 0-4.9-1.79-5.7-4.2H2.89v2.64A10 10 0 0 0 12 22z"/>
+                            <path fill="#4A90E2" d="M6.3 13.76A5.99 5.99 0 0 1 5.98 12c0-.61.11-1.2.32-1.76V7.6H2.89A10 10 0 0 0 2 12c0 1.61.39 3.13 1.09 4.4l3.21-2.64z"/>
+                            <path fill="#FBBC05" d="M12 6.04c1.5 0 2.84.52 3.9 1.53l2.92-2.92C17.05 2.99 14.74 2 12 2a10 10 0 0 0-9.11 5.6l3.41 2.64c.8-2.41 3.05-4.2 5.7-4.2z"/>
+                        </svg>
+                        <span>Tiếp tục với Google</span>
+                    </a>
+
+                    <!-- Dải phân cách "hoặc" -->
+                    <div class="d-flex align-items-center my-3">
+                        <hr class="flex-grow-1 text-secondary opacity-25 m-0">
+                        <span class="px-3 text-muted small">hoặc</span>
+                        <hr class="flex-grow-1 text-secondary opacity-25 m-0">
+                    </div>
+
                     <!-- Form Đăng Ký -->
-                    <form th:action="@{/register}" method="post">
+                    <form th:action="@{/register}" method="post" id="registerForm" novalidate>
                         <!-- Họ và tên -->
                         <div class="mb-3">
                             <label class="form-label small fw-bold text-secondary">Họ và tên <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light border-end-0"><i class="bi bi-person text-muted"></i></span>
-                                <input type="text" name="fullName" th:value="${fullName}" class="form-control border-start-0" 
+                                <input type="text" name="fullName" id="regFullName" th:value="${fullName}"
+                                       class="form-control border-start-0"
                                        placeholder="Ví dụ: Nguyễn Văn A" required autofocus>
+                                <div class="invalid-feedback">Vui lòng nhập họ và tên của bạn.</div>
                             </div>
                         </div>
 
@@ -39,28 +60,23 @@
                             <label class="form-label small fw-bold text-secondary">Địa chỉ Email <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light border-end-0"><i class="bi bi-envelope text-muted"></i></span>
-                                <input type="email" name="email" th:value="${email}" class="form-control border-start-0" 
+                                <input type="email" name="email" id="regEmail" th:value="${email}"
+                                       class="form-control border-start-0"
                                        placeholder="name@example.com" required>
+                                <div class="invalid-feedback">Vui lòng nhập địa chỉ email hợp lệ.</div>
                             </div>
                         </div>
 
-                        <!-- Số điện thoại & Địa chỉ -->
-                        <div class="row g-2 mb-3">
-                            <div class="col-sm-6">
-                                <label class="form-label small fw-bold text-secondary">Số điện thoại</label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-telephone text-muted"></i></span>
-                                    <input type="tel" name="phone" th:value="${phone}" class="form-control border-start-0" 
-                                           placeholder="0912345678">
-                                </div>
-                            </div>
-                            <div class="col-sm-6">
-                                <label class="form-label small fw-bold text-secondary">Địa chỉ giao hàng</label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-geo-alt text-muted"></i></span>
-                                    <input type="text" name="address" th:value="${address}" class="form-control border-start-0" 
-                                           placeholder="Quận/Huyện, Tỉnh/TP">
-                                </div>
+                        <!-- Số điện thoại (tùy chọn, giãn full chiều ngang; validate đúng SĐT VN 10 số nếu có nhập) -->
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-secondary">Số điện thoại <span class="text-muted fw-normal">(Tùy chọn)</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0"><i class="bi bi-telephone text-muted"></i></span>
+                                <input type="tel" name="phone" id="regPhone" th:value="${phone}"
+                                       class="form-control border-start-0"
+                                       pattern="0[0-9]{9}" maxlength="10" inputmode="numeric"
+                                       placeholder="0912345678 (10 chữ số, bắt đầu bằng 0)">
+                                <div class="invalid-feedback">Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0.</div>
                             </div>
                         </div>
 
@@ -69,8 +85,10 @@
                             <label class="form-label small fw-bold text-secondary">Mật khẩu (tối thiểu 6 ký tự) <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light border-end-0"><i class="bi bi-lock text-muted"></i></span>
-                                <input type="password" name="password" minlength="6" class="form-control border-start-0" 
+                                <input type="password" name="password" id="regPassword" minlength="6"
+                                       class="form-control border-start-0"
                                        placeholder="••••••••" required>
+                                <div class="invalid-feedback">Mật khẩu phải có độ dài tối thiểu 6 ký tự.</div>
                             </div>
                         </div>
 
@@ -79,8 +97,10 @@
                             <label class="form-label small fw-bold text-secondary">Xác nhận mật khẩu <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light border-end-0"><i class="bi bi-shield-lock text-muted"></i></span>
-                                <input type="password" name="confirmPassword" minlength="6" class="form-control border-start-0" 
+                                <input type="password" name="confirmPassword" id="regConfirmPassword" minlength="6"
+                                       class="form-control border-start-0"
                                        placeholder="••••••••" required>
+                                <div class="invalid-feedback" id="confirmPasswordFeedback">Mật khẩu xác nhận không khớp.</div>
                             </div>
                         </div>
 
@@ -90,7 +110,7 @@
                         </button>
 
                         <div class="text-center small text-muted">
-                            Đã có tài khoản? 
+                            Đã có tài khoản?
                             <a th:href="@{/login}" class="fw-semibold text-decoration-none text-primary">Đăng nhập ngay</a>
                         </div>
                     </form>
@@ -101,5 +121,54 @@
 
     <!-- Footer -->
     <div th:replace="~{fragments/footer :: footer}"></div>
+
+    <!-- Validation phía client đồng bộ với server -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const form = document.getElementById('registerForm');
+            const fullName = document.getElementById('regFullName');
+            const email = document.getElementById('regEmail');
+            const phone = document.getElementById('regPhone');
+            const password = document.getElementById('regPassword');
+            const confirmPassword = document.getElementById('regConfirmPassword');
+
+            function validateFields() {
+                // Họ tên không rỗng
+                if (fullName.value.trim() === '') {
+                    fullName.setCustomValidity('Vui lòng nhập họ và tên.');
+                } else {
+                    fullName.setCustomValidity('');
+                }
+
+                // SĐT tùy chọn, nhưng nếu có nhập phải đủ 10 số bắt đầu bằng 0
+                const phoneVal = phone.value.trim();
+                if (phoneVal !== '' && !/^0\d{9}$/.test(phoneVal)) {
+                    phone.setCustomValidity('Số điện thoại phải gồm 10 chữ số, bắt đầu bằng số 0.');
+                } else {
+                    phone.setCustomValidity('');
+                }
+
+                // Khớp mật khẩu
+                if (confirmPassword.value !== password.value) {
+                    confirmPassword.setCustomValidity('Mật khẩu xác nhận không khớp.');
+                } else {
+                    confirmPassword.setCustomValidity('');
+                }
+            }
+
+            [fullName, email, phone, password, confirmPassword].forEach(el => {
+                el.addEventListener('input', validateFields);
+            });
+
+            form.addEventListener('submit', function (e) {
+                validateFields();
+                if (!form.checkValidity()) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                form.classList.add('was-validated');
+            });
+        });
+    </script>
 </body>
 </html>

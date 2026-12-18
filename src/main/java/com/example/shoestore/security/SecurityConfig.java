@@ -1,5 +1,6 @@
 package com.example.shoestore.security;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -16,6 +17,19 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    private final CustomOidcUserService customOidcUserService;
+    private final CustomOAuth2UserService customOAuth2UserService;
+    private final CustomAuthenticationFailureHandler failureHandler;
+
+    @Autowired
+    public SecurityConfig(CustomOidcUserService customOidcUserService,
+                          CustomOAuth2UserService customOAuth2UserService,
+                          CustomAuthenticationFailureHandler failureHandler) {
+        this.customOidcUserService = customOidcUserService;
+        this.customOAuth2UserService = customOAuth2UserService;
+        this.failureHandler = failureHandler;
+    }
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -25,12 +39,16 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .authorizeHttpRequests(auth -> auth
-                // Tài nguyên tĩnh và các trang công khai
+                // Tài nguyên tĩnh và các trang công khai (gồm xác thực email & OAuth2)
                 .requestMatchers(
                     "/",
                     "/shoes/**",
                     "/register",
                     "/login",
+                    "/verify-email",
+                    "/resend-code",
+                    "/oauth2/**",
+                    "/login/oauth2/**",
                     "/css/**",
                     "/js/**",
                     "/images/**",
@@ -56,8 +74,17 @@ public class SecurityConfig {
                 .usernameParameter("email")
                 .passwordParameter("password")
                 .defaultSuccessUrl("/", false)
-                .failureUrl("/login?error=true")
+                .failureHandler(failureHandler)
                 .permitAll()
+            )
+            .oauth2Login(oauth2 -> oauth2
+                .loginPage("/login")
+                .userInfoEndpoint(userInfo -> userInfo
+                    .oidcUserService(customOidcUserService)
+                    .userService(customOAuth2UserService)
+                )
+                .defaultSuccessUrl("/", false)
+                .failureUrl("/login?oauth2Error=true")
             )
             .logout(logout -> logout
                 .logoutUrl("/logout")

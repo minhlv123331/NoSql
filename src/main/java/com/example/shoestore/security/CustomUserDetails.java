@@ -4,17 +4,38 @@ import com.example.shoestore.model.User;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.OidcUserInfo;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Map;
 import java.util.stream.Collectors;
 
-public class CustomUserDetails implements UserDetails {
+/**
+ * Principal thống nhất cho cả đăng nhập Email/Mật khẩu (UserDetails) và Google OAuth2/OIDC (OidcUser),
+ * giúp toàn bộ @AuthenticationPrincipal CustomUserDetails trong hệ thống hoạt động đồng nhất.
+ */
+public class CustomUserDetails implements UserDetails, OidcUser {
 
     private final User user;
+    private final Map<String, Object> attributes;
+    private final OidcIdToken idToken;
+    private final OidcUserInfo userInfo;
 
     public CustomUserDetails(User user) {
+        this(user, Collections.emptyMap(), null, null);
+    }
+
+    public CustomUserDetails(User user,
+                             Map<String, Object> attributes,
+                             OidcIdToken idToken,
+                             OidcUserInfo userInfo) {
         this.user = user;
+        this.attributes = attributes != null ? attributes : Collections.emptyMap();
+        this.idToken = idToken;
+        this.userInfo = userInfo;
     }
 
     public User getUser() {
@@ -31,6 +52,35 @@ public class CustomUserDetails implements UserDetails {
 
     public String getEmail() {
         return user.getEmail();
+    }
+
+    public String getAvatarUrl() {
+        return user.getAvatarUrl();
+    }
+
+    @Override
+    public String getName() {
+        return user.getEmail();
+    }
+
+    @Override
+    public Map<String, Object> getAttributes() {
+        return attributes;
+    }
+
+    @Override
+    public Map<String, Object> getClaims() {
+        return attributes;
+    }
+
+    @Override
+    public OidcUserInfo getUserInfo() {
+        return userInfo;
+    }
+
+    @Override
+    public OidcIdToken getIdToken() {
+        return idToken;
     }
 
     @Override
@@ -70,6 +120,7 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        // Chỉ cho phép đăng nhập khi tài khoản đã xác thực email (hoặc tài khoản cũ emailVerified == null)
+        return user.isEmailVerifiedSafe();
     }
 }
