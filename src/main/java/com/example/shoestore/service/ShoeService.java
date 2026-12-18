@@ -244,4 +244,32 @@ public class ShoeService {
     public List<String> getAllStandardSizes() {
         return Arrays.asList("38", "39", "40", "41", "42");
     }
+
+    /**
+     * Lấy tối đa N sản phẩm nổi bật từ dữ liệu hiện có (ưu tiên sản phẩm còn hàng)
+     */
+    public List<Shoe> getFeaturedShoes(int limit) {
+        if (limit <= 0) {
+            return List.of();
+        }
+        List<Shoe> allShoes = shoeRepository.findAll();
+        List<Shoe> featured = new ArrayList<>();
+        for (Shoe shoe : allShoes) {
+            if (!shoe.isOutOfStock()) {
+                featured.add(shoe);
+                if (featured.size() == limit) {
+                    return featured;
+                }
+            }
+        }
+        for (Shoe shoe : allShoes) {
+            if (shoe.isOutOfStock()) {
+                featured.add(shoe);
+                if (featured.size() == limit) {
+                    break;
+                }
+            }
+        }
+        return featured;
+    }
 }

@@ -1,0 +1,255 @@
+/* ==========================================================================
+   SNEAKPEAK LANDING PAGE STYLES
+   Chỉ animate transform và opacity để đảm bảo hiệu năng 60fps
+   ========================================================================== */
+
+html {
+    scroll-behavior: smooth;
+}
+
+/* Bù trừ chiều cao header cố định khi cuộn tới anchor section */
+.landing-section {
+    scroll-margin-top: 84px;
+}
+
+/* Thanh tiến trình cuộn ở đầu trang (dùng transform: scaleX để đạt 60fps) */
+.scroll-progress-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 60%, #fde68a 100%);
+    transform-origin: left center;
+    transform: scaleX(0);
+    z-index: 1060;
+    pointer-events: none;
+    will-change: transform;
+}
+
+/* Header cố định trên landing page: trong suốt ở đỉnh -> nền mờ blur + thu gọn khi cuộn */
+.landing-navbar {
+    background-color: rgba(15, 23, 42, 0.2);
+    padding-top: 1.05rem;
+    padding-bottom: 1.05rem;
+    transition: padding 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.landing-navbar.is-scrolled {
+    background-color: rgba(15, 23, 42, 0.86);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+    box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.45);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.landing-navbar .nav-link {
+    position: relative;
+    color: rgba(255, 255, 255, 0.82);
+    font-weight: 500;
+    transition: color 0.25s ease, transform 0.25s ease;
+}
+
+.landing-navbar .nav-link:hover,
+.landing-navbar .nav-link.active {
+    color: #fbbf24;
+}
+
+.landing-navbar .nav-link::after {
+    content: "";
+    position: absolute;
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 0.15rem;
+    height: 2px;
+    background-color: #f59e0b;
+    border-radius: 2px;
+    transform: scaleX(0);
+    transform-origin: center;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.landing-navbar .nav-link.active::after {
+    transform: scaleX(1);
+}
+
+/* Hero Section toàn màn hình nhẹ nhàng, giữ bảng màu #0f172a -> #1e293b + điểm nhấn #f59e0b */
+.hero-section {
+    background: radial-gradient(circle at 80% 30%, rgba(245, 158, 11, 0.16), transparent 45%),
+                linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #ffffff;
+    padding-top: 7.5rem;
+    padding-bottom: 5rem;
+    position: relative;
+    overflow: hidden;
+}
+
+.hero-showcase-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hero-showcase-glow {
+    position: absolute;
+    width: 320px;
+    height: 320px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(245, 158, 11, 0.32) 0%, rgba(245, 158, 11, 0) 70%);
+    pointer-events: none;
+}
+
+.hero-showcase-card {
+    position: relative;
+    border-radius: 24px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 28px 60px -15px rgba(0, 0, 0, 0.55);
+    background: rgba(255, 255, 255, 0.04);
+    will-change: transform, opacity;
+}
+
+.hero-showcase-img {
+    width: 100%;
+    max-width: 440px;
+    height: 360px;
+    object-fit: cover;
+    display: block;
+    will-change: transform;
+}
+
+/* Thẻ sản phẩm: hover nâng lên, ảnh zoom nhẹ, nút "Thêm vào giỏ" trượt ra mượt */
+.product-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    background: #ffffff;
+    overflow: hidden;
+    will-change: transform, opacity;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.35s ease;
+}
+
+.product-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 18px 34px -12px rgba(15, 23, 42, 0.16);
+    border-color: #cbd5e1;
+}
+
+.product-card-media {
+    position: relative;
+    overflow: hidden;
+    background-color: #f8fafc;
+}
+
+.product-card-media img {
+    height: 240px;
+    width: 100%;
+    object-fit: cover;
+    will-change: transform;
+    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.product-card:hover .product-card-media img {
+    transform: scale(1.06);
+}
+
+/* Nút "Thêm vào giỏ" trượt ra mượt trên ảnh sản phẩm */
+.card-quick-add-wrap {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    z-index: 3;
+    opacity: 0;
+    transform: translateY(16px);
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.28s ease;
+}
+
+.product-card:hover .card-quick-add-wrap,
+.product-card:focus-within .card-quick-add-wrap {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Trên thiết bị cảm ứng không có hover, luôn hiện nút Thêm vào giỏ */
+@media (hover: none) {
+    .card-quick-add-wrap {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Thẻ Chính sách & Thương hiệu */
+.policy-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    background: #ffffff;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.policy-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 28px -12px rgba(15, 23, 42, 0.12);
+}
+
+.about-section {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #ffffff;
+    border-radius: 24px;
+}
+
+/* Trạng thái loading nhẹ khi lọc AJAX */
+.catalog-loading {
+    opacity: 0.55;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}
+
+@media (max-width: 991.98px) {
+    .hero-section {
+        padding-top: 6.25rem;
+        padding-bottom: 3.5rem;
+    }
+
+    .hero-showcase-img {
+        height: 270px;
+    }
+}
+
+/* Tôn trọng prefers-reduced-motion: tắt chuyển động và hiệu ứng smooth scroll */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    .landing-navbar,
+    .landing-navbar .nav-link::after,
+    .product-card,
+    .product-card-media img,
+    .card-quick-add-wrap,
+    .policy-card {
+        transition: none !important;
+    }
+
+    .product-card:hover,
+    .policy-card:hover {
+        transform: none !important;
+    }
+
+    .product-card:hover .product-card-media img {
+        transform: none !important;
+    }
+
+    .card-quick-add-wrap {
+        opacity: 1 !important;
+        transform: none !important;
+    }
+}

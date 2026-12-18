@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
-    <footer th:fragment="footer" class="bg-dark text-white pt-5 pb-4 mt-5">
+    <footer th:fragment="footer" id="contact" class="landing-section bg-dark text-white pt-5 pb-4 mt-5">
         <div class="container">
             <div class="row g-4">
                 <div class="col-lg-4 col-md-6">
@@ -22,11 +22,11 @@
                 <div class="col-lg-2 col-md-6">
                     <h6 class="fw-bold text-uppercase text-light mb-3">Thương Hiệu</h6>
                     <ul class="list-unstyled text-secondary small">
-                        <li class="mb-2"><a th:href="@{/(brand='Nike')}" class="text-decoration-none text-secondary">Nike</a></li>
-                        <li class="mb-2"><a th:href="@{/(brand='Adidas')}" class="text-decoration-none text-secondary">Adidas</a></li>
-                        <li class="mb-2"><a th:href="@{/(brand='Puma')}" class="text-decoration-none text-secondary">Puma</a></li>
-                        <li class="mb-2"><a th:href="@{/(brand='New Balance')}" class="text-decoration-none text-secondary">New Balance</a></li>
-                        <li class="mb-2"><a th:href="@{/(brand='Biti\'s')}" class="text-decoration-none text-secondary">Biti's Hunter</a></li>
+                        <li class="mb-2"><a th:href="@{/(brand='Nike')} + '#catalog'" class="text-decoration-none text-secondary">Nike</a></li>
+                        <li class="mb-2"><a th:href="@{/(brand='Adidas')} + '#catalog'" class="text-decoration-none text-secondary">Adidas</a></li>
+                        <li class="mb-2"><a th:href="@{/(brand='Puma')} + '#catalog'" class="text-decoration-none text-secondary">Puma</a></li>
+                        <li class="mb-2"><a th:href="@{/(brand='New Balance')} + '#catalog'" class="text-decoration-none text-secondary">New Balance</a></li>
+                        <li class="mb-2"><a th:href="@{/(brand='Biti\'s')} + '#catalog'" class="text-decoration-none text-secondary">Biti's Hunter</a></li>
                     </ul>
                 </div>
 
@@ -34,9 +34,9 @@
                     <h6 class="fw-bold text-uppercase text-light mb-3">Hỗ Trợ Khách Hàng</h6>
                     <ul class="list-unstyled text-secondary small">
                         <li class="mb-2"><a href="#" class="text-decoration-none text-secondary">Hướng dẫn chọn size</a></li>
-                        <li class="mb-2"><a href="#" class="text-decoration-none text-secondary">Chính sách đổi trả 30 ngày</a></li>
+                        <li class="mb-2"><a th:href="${isLandingPage} ? '#policies' : @{/#policies}" class="text-decoration-none text-secondary">Chính sách đổi trả 30 ngày</a></li>
                         <li class="mb-2"><a th:href="@{/orders}" class="text-decoration-none text-secondary">Theo dõi đơn hàng</a></li>
-                        <li class="mb-2"><a href="#" class="text-decoration-none text-secondary">Chính sách bảo hành</a></li>
+                        <li class="mb-2"><a th:href="${isLandingPage} ? '#policies' : @{/#policies}" class="text-decoration-none text-secondary">Chính sách bảo hành</a></li>
                     </ul>
                 </div>
 
