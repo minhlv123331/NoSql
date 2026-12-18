@@ -37,6 +37,12 @@ public class Order {
 
     private String paymentMethod; // "COD" hoặc "BANK_TRANSFER"
 
+    private PaymentStatus paymentStatus;
+
+    private Long paymentTransactionId;
+
+    private LocalDateTime paidAt;
+
     @Builder.Default
     private OrderStatus status = OrderStatus.PENDING;
 
@@ -69,7 +75,15 @@ public class Order {
      * Kiểm tra xem đơn hàng có thể hủy được hay không (chỉ hủy được khi còn PENDING)
      */
     public boolean canCancel() {
-        return OrderStatus.PENDING.equals(this.status);
+        return OrderStatus.PENDING.equals(this.status) && !isPaymentPaid();
+    }
+
+    public boolean isPaymentPending() {
+        return "BANK_TRANSFER".equals(paymentMethod) && PaymentStatus.PENDING.equals(paymentStatus);
+    }
+
+    public boolean isPaymentPaid() {
+        return PaymentStatus.PAID.equals(paymentStatus);
     }
 
     /**

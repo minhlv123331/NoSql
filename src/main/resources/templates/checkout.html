@@ -21,7 +21,7 @@
             <p class="text-muted small">Vui lòng kiểm tra lại thông tin nhận hàng và danh sách sản phẩm trước khi xác nhận.</p>
         </div>
 
-        <form th:action="@{/checkout}" method="post">
+        <form id="checkoutForm" th:action="@{/checkout}" method="post">
             <div class="row g-4">
                 <!-- CỘT TRÁI: THÔNG TIN GIAO HÀNG & PHƯƠNG THỨC THANH TOÁN -->
                 <div class="col-lg-7">
@@ -85,13 +85,11 @@
                             </label>
                         </div>
 
-                        <!-- Hướng dẫn chuyển khoản ngân hàng -->
+                        <!-- Thông tin luồng thanh toán chuyển khoản -->
                         <div id="bankInfoBox" class="mt-3 p-3 bg-light rounded-3 small text-secondary d-none">
-                            <div class="fw-bold text-dark mb-1"><i class="bi bi-info-circle text-primary me-1"></i> Thông tin tài khoản thụ hưởng:</div>
-                            <div>- Ngân hàng: <strong>MBBank (Ngân hàng Quân Đội)</strong></div>
-                            <div>- Số tài khoản: <strong>8888 6666 9999</strong></div>
-                            <div>- Tên chủ TK: <strong>CỬA HÀNG GIÀY SNEAKPEAK</strong></div>
-                            <div>- Nội dung CK: <strong>[Mã đơn hàng] - SĐT người nhận</strong></div>
+                            <div class="fw-bold text-dark mb-1"><i class="bi bi-info-circle text-primary me-1"></i> Thanh toán bằng QR VPBank</div>
+                            <div>Sau khi xác nhận, mã QR sẽ hiển thị ngay tại đây mà không rời trang thanh toán.</div>
+                            <div>Đơn hàng chỉ được đánh dấu đã thanh toán khi hệ thống nhận xác nhận giao dịch từ SePay.</div>
                         </div>
                     </div>
                 </div>
@@ -146,8 +144,8 @@
                         </div>
 
                         <!-- Nút Xác nhận đặt hàng -->
-                        <button type="submit" class="btn btn-warning w-100 py-3 fw-bold text-dark rounded-3 shadow-sm mb-3 fs-6">
-                            <i class="bi bi-bag-check-fill me-2 fs-5"></i> XÁC NHẬN ĐẶT HÀNG
+                        <button id="checkoutSubmitButton" type="submit" class="btn btn-warning w-100 py-3 fw-bold text-dark rounded-3 shadow-sm mb-3 fs-6">
+                            <i class="bi bi-bag-check-fill me-2 fs-5"></i><span id="checkoutSubmitLabel">XÁC NHẬN ĐẶT HÀNG</span>
                         </button>
 
                         <div class="text-center">
@@ -161,23 +159,207 @@
         </form>
     </div>
 
-    <!-- Toggle hiển thị hướng dẫn ngân hàng -->
+    <div id="checkoutPaymentError" class="container alert alert-danger d-none" role="alert"></div>
+
+    <div class="modal fade" id="checkoutPaymentModal" tabindex="-1"
+         aria-labelledby="checkoutPaymentModalTitle" aria-hidden="true"
+         data-bs-backdrop="static" data-bs-keyboard="false">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 rounded-4 shadow">
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold" id="checkoutPaymentModalTitle">
+                        <i class="bi bi-qr-code-scan text-primary me-2"></i>Quét mã để thanh toán
+                    </h5>
+                </div>
+                <div class="modal-body text-center">
+                    <p class="text-muted small mb-3">Mở ứng dụng ngân hàng, quét QR và kiểm tra thông tin trước khi chuyển.</p>
+                    <img id="checkoutPaymentQr" alt="Mã QR thanh toán VPBank"
+                         class="img-fluid border rounded-3 mb-3 d-none" style="max-width: 280px;">
+                    <div id="checkoutQrError" class="alert alert-warning d-none" role="alert">
+                        Chưa tải được mã QR. Bạn vẫn có thể chuyển khoản theo thông tin bên dưới.
+                    </div>
+                    <div class="text-start bg-light rounded-3 p-3 small">
+                        <div class="d-flex justify-content-between gap-3 mb-2">
+                            <span class="text-muted">Ngân hàng</span>
+                            <strong id="checkoutPaymentBankName">VPBank</strong>
+                        </div>
+                        <div class="d-flex justify-content-between gap-3 mb-2">
+                            <span class="text-muted">Số tài khoản</span>
+                            <strong id="checkoutPaymentBankAccount">279740278</strong>
+                        </div>
+                        <div class="d-flex justify-content-between gap-3 mb-2">
+                            <span class="text-muted">Số tiền</span>
+                            <strong id="checkoutPaymentAmount" class="text-danger"></strong>
+                        </div>
+                        <div class="d-flex justify-content-between gap-3">
+                            <span class="text-muted">Nội dung chuyển khoản</span>
+                            <strong id="checkoutPaymentOrderCode" class="text-primary text-end"></strong>
+                        </div>
+                    </div>
+                    <div id="checkoutPaymentWaiting" class="small text-muted mt-3" aria-live="polite">
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                        Đang chờ SePay xác nhận tiền vào tài khoản...
+                    </div>
+                    <div id="checkoutPaymentCheckError" class="alert alert-warning small d-none mt-3" role="status">
+                        Chưa kiểm tra được trạng thái thanh toán. Trang sẽ tiếp tục thử lại.
+                    </div>
+                    <div id="checkoutPaymentSuccess" class="alert alert-success d-none mt-3 mb-0" role="status">
+                        <i class="bi bi-check-circle-fill me-1"></i>
+                        Đã nhận thanh toán! Đang chuyển tới trang theo dõi đơn hàng...
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0 justify-content-center">
+                    <form id="cancelPaymentForm" method="post"
+                          onsubmit="return confirm('Bạn có chắc muốn hủy đơn chưa thanh toán không?');">
+                        <input id="cancelPaymentCsrf" type="hidden" name="_csrf" value="">
+                        <button id="cancelPaymentButton" type="submit" class="btn btn-outline-danger">
+                            <i class="bi bi-x-circle me-1"></i> Hủy đơn chưa thanh toán
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chọn phương thức thanh toán và xử lý thanh toán QR -->
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const payBank = document.getElementById('payBank');
             const payCOD = document.getElementById('payCOD');
             const bankInfoBox = document.getElementById('bankInfoBox');
+            const checkoutSubmitLabel = document.getElementById('checkoutSubmitLabel');
+            const checkoutForm = document.getElementById('checkoutForm');
+            const checkoutSubmitButton = document.getElementById('checkoutSubmitButton');
+            const paymentModalElement = document.getElementById('checkoutPaymentModal');
+            const paymentQr = document.getElementById('checkoutPaymentQr');
+            const paymentQrError = document.getElementById('checkoutQrError');
+            const paymentWaiting = document.getElementById('checkoutPaymentWaiting');
+            const paymentCheckError = document.getElementById('checkoutPaymentCheckError');
+            const paymentSuccess = document.getElementById('checkoutPaymentSuccess');
+            const cancelPaymentForm = document.getElementById('cancelPaymentForm');
+            const cancelPaymentButton = document.getElementById('cancelPaymentButton');
+            const checkoutPaymentError = document.getElementById('checkoutPaymentError');
+            let paymentStatusUrl = '';
+            let trackingUrl = '';
+            let paymentCheckTimer = null;
+            let paymentCheckInProgress = false;
+            let redirectingToTracking = false;
 
             function toggleBankInfo() {
                 if (payBank.checked) {
                     bankInfoBox.classList.remove('d-none');
+                    checkoutSubmitLabel.textContent = 'TẠO ĐƠN & THANH TOÁN';
                 } else {
                     bankInfoBox.classList.add('d-none');
+                    checkoutSubmitLabel.textContent = 'XÁC NHẬN ĐẶT HÀNG';
                 }
             }
 
             payBank.addEventListener('change', toggleBankInfo);
             payCOD.addEventListener('change', toggleBankInfo);
+
+            paymentQr.addEventListener('error', function () {
+                paymentQr.classList.add('d-none');
+                paymentQrError.classList.remove('d-none');
+            });
+
+            function showPaymentModal(payment) {
+                document.getElementById('checkoutPaymentBankName').textContent = payment.bankName;
+                document.getElementById('checkoutPaymentBankAccount').textContent = payment.bankAccount;
+                document.getElementById('checkoutPaymentAmount').textContent =
+                    new Intl.NumberFormat('vi-VN').format(payment.amount) + ' đ';
+                document.getElementById('checkoutPaymentOrderCode').textContent = payment.orderCode;
+                paymentStatusUrl = payment.statusUrl;
+                trackingUrl = payment.trackingUrl;
+                cancelPaymentForm.action = payment.cancelUrl;
+
+                const csrfToken = new FormData(checkoutForm).get('_csrf');
+                if (typeof csrfToken === 'string') {
+                    document.getElementById('cancelPaymentCsrf').value = csrfToken;
+                } else {
+                    cancelPaymentButton.disabled = true;
+                }
+
+                paymentQrError.classList.add('d-none');
+                paymentQr.classList.remove('d-none');
+                paymentQr.src = payment.qrUrl;
+                checkoutSubmitButton.disabled = true;
+                bootstrap.Modal.getOrCreateInstance(paymentModalElement, {
+                    backdrop: 'static',
+                    keyboard: false
+                }).show();
+                checkPaymentStatus();
+                paymentCheckTimer = window.setInterval(checkPaymentStatus, 3000);
+            }
+
+            async function checkPaymentStatus() {
+                if (!paymentStatusUrl || paymentCheckInProgress || redirectingToTracking) {
+                    return;
+                }
+                paymentCheckInProgress = true;
+                try {
+                    const response = await fetch(paymentStatusUrl, {
+                        headers: { 'Accept': 'application/json' },
+                        cache: 'no-store'
+                    });
+                    if (!response.ok) {
+                        throw new Error('Payment status request failed: ' + response.status);
+                    }
+
+                    const result = await response.json();
+                    paymentCheckError.classList.add('d-none');
+                    if (result.paid) {
+                        redirectingToTracking = true;
+                        window.clearInterval(paymentCheckTimer);
+                        paymentWaiting.classList.add('d-none');
+                        cancelPaymentButton.disabled = true;
+                        paymentSuccess.classList.remove('d-none');
+                        window.setTimeout(function () {
+                            window.location.assign(trackingUrl);
+                        }, 1800);
+                    }
+                } catch (error) {
+                    console.error('Unable to check transfer status.', error);
+                    paymentCheckError.classList.remove('d-none');
+                } finally {
+                    paymentCheckInProgress = false;
+                }
+            }
+
+            checkoutForm.addEventListener('submit', async function (event) {
+                if (!payBank.checked) {
+                    return;
+                }
+                event.preventDefault();
+                checkoutPaymentError.classList.add('d-none');
+                checkoutSubmitButton.disabled = true;
+                checkoutSubmitLabel.textContent = 'ĐANG TẠO ĐƠN...';
+
+                try {
+                    const body = new URLSearchParams();
+                    new FormData(checkoutForm).forEach(function (value, key) {
+                        if (typeof value === 'string') {
+                            body.append(key, value);
+                        }
+                    });
+                    const response = await fetch(checkoutForm.action, {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json' },
+                        body: body
+                    });
+                    const result = await response.json();
+                    if (!response.ok) {
+                        throw new Error(result.message || 'Không thể tạo đơn hàng.');
+                    }
+                    showPaymentModal(result);
+                } catch (error) {
+                    console.error('Unable to start bank transfer checkout.', error);
+                    checkoutPaymentError.textContent = error.message || 'Không thể tạo đơn hàng. Vui lòng thử lại.';
+                    checkoutPaymentError.classList.remove('d-none');
+                    checkoutSubmitButton.disabled = false;
+                    checkoutSubmitLabel.textContent = 'TẠO ĐƠN & THANH TOÁN';
+                }
+            });
         });
     </script>
 

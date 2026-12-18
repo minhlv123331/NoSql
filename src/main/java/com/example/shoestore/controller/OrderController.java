@@ -7,6 +7,10 @@ import com.example.shoestore.security.CustomUserDetails;
 import com.example.shoestore.service.CartService;
 import com.example.shoestore.service.OrderService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -14,15 +18,26 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 public class OrderController {
 
     private final OrderService orderService;
     private final CartService cartService;
+
+    @Value("${payment.bank.code:VPB}")
+    private String paymentBankCode = "VPB";
+
+    @Value("${payment.bank.account:279740278}")
+    private String paymentBankAccount = "279740278";
 
     @Autowired
     public OrderController(OrderService orderService, CartService cartService) {
@@ -54,13 +69,14 @@ public class OrderController {
      * Xử lý xác nhận đặt hàng
      */
     @PostMapping("/checkout")
-    public String processCheckout(
+    public Object processCheckout(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @RequestParam("customerName") String customerName,
             @RequestParam("customerPhone") String customerPhone,
             @RequestParam("shippingAddress") String shippingAddress,
             @RequestParam(value = "note", required = false) String note,
             @RequestParam(value = "paymentMethod", defaultValue = "COD") String paymentMethod,
+            @RequestHeader(value = "Accept", required = false) String accept,
             RedirectAttributes redirectAttributes) {
 
         if (userDetails == null) {
@@ -76,8 +92,27 @@ public class OrderController {
                     note,
                     paymentMethod
             );
+            if (order.isPaymentPending()) {
+                if (accept != null && accept.contains(MediaType.APPLICATION_JSON_VALUE)) {
+                    return ResponseEntity.ok(Map.of(
+                            "orderId", order.getId(),
+                            "orderCode", order.getOrderCode(),
+                            "amount", Math.round(order.getTotalAmount()),
+                            "qrUrl", buildPaymentQrUrl(order),
+                            "statusUrl", "/orders/" + order.getId() + "/payment-status",
+                            "trackingUrl", "/orders/" + order.getId(),
+                            "cancelUrl", "/checkout/orders/" + order.getId() + "/cancel-payment",
+                            "bankName", "VPBank",
+                            "bankAccount", paymentBankAccount));
+                }
+                return "redirect:/orders/" + order.getId() + "?showPayment=true";
+            }
             return "redirect:/orders/" + order.getId() + "?success=true";
         } catch (Exception e) {
+            if (accept != null && accept.contains(MediaType.APPLICATION_JSON_VALUE)) {
+                return ResponseEntity.badRequest().body(Map.of("message",
+                        e.getMessage() != null ? e.getMessage() : "Không thể tạo đơn hàng."));
+            }
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
             return "redirect:/checkout";
         }
@@ -116,6 +151,7 @@ public class OrderController {
     public String orderDetail(
             @PathVariable("id") String id,
             @RequestParam(value = "success", required = false) Boolean success,
+            @RequestParam(value = "showPayment", required = false) Boolean showPayment,
             @AuthenticationPrincipal CustomUserDetails userDetails,
             Model model,
             RedirectAttributes redirectAttributes) {
@@ -127,6 +163,12 @@ public class OrderController {
         try {
             Order order = orderService.getOrderDetailForUser(id, userDetails.getId());
             model.addAttribute("order", order);
+            model.addAttribute("showPaymentModal", Boolean.TRUE.equals(showPayment) && order.isPaymentPending());
+            model.addAttribute("paymentBankName", "VPBank");
+            model.addAttribute("paymentBankAccount", paymentBankAccount);
+            if (order.isPaymentPending()) {
+                model.addAttribute("paymentQrUrl", buildPaymentQrUrl(order));
+            }
             if (Boolean.TRUE.equals(success)) {
                 model.addAttribute("successBanner", true);
             }
@@ -135,6 +177,50 @@ public class OrderController {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
             return "redirect:/orders";
         }
+    }
+
+    @GetMapping("/orders/{id}/payment-status")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> paymentStatus(
+            @PathVariable("id") String id,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        if (userDetails == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("paid", false));
+        }
+
+        try {
+            Order order = orderService.getOrderDetailForUser(id, userDetails.getId());
+            return ResponseEntity.ok(Map.of("paid", order.isPaymentPaid()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("paid", false));
+        }
+    }
+
+    private String buildPaymentQrUrl(Order order) {
+        long amount = Math.round(order.getTotalAmount());
+        String encodedOrderCode = URLEncoder.encode(order.getOrderCode(), StandardCharsets.UTF_8);
+        return "https://img.vietqr.io/image/" + paymentBankCode + "-" + paymentBankAccount
+                + "-compact2.png?amount=" + amount + "&addInfo=" + encodedOrderCode;
+    }
+
+    @PostMapping("/checkout/orders/{id}/cancel-payment")
+    public String cancelUnpaidCheckout(
+            @PathVariable("id") String id,
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            RedirectAttributes redirectAttributes) {
+        if (userDetails == null) {
+            return "redirect:/login";
+        }
+
+        try {
+            orderService.cancelOrderByUser(id, userDetails.getId());
+            redirectAttributes.addFlashAttribute("successMessage", "Đơn chưa thanh toán đã được hủy.");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
+        }
+        return "redirect:/cart";
     }
 
     /**
