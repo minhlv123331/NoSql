@@ -273,7 +273,7 @@
                             </div>
                             <div class="modal-body text-center">
                                 <p class="text-muted small mb-3">Mở ứng dụng ngân hàng, quét QR và kiểm tra thông tin trước khi chuyển.</p>
-                                <img th:src="${paymentQrUrl}" alt="Mã QR thanh toán VPBank"
+                                <img th:src="${paymentQrUrl}" alt="Mã QR thanh toán VietinBank"
                                      class="img-fluid border rounded-3 mb-3" style="max-width: 280px;"
                                      onerror="this.classList.add('d-none'); document.getElementById('paymentQrError').classList.remove('d-none');">
                                 <div id="paymentQrError" class="alert alert-warning d-none" role="alert">
@@ -282,11 +282,11 @@
                                 <div class="text-start bg-light rounded-3 p-3 small">
                                     <div class="d-flex justify-content-between gap-3 mb-2">
                                         <span class="text-muted">Ngân hàng</span>
-                                        <strong th:text="${paymentBankName}">VPBank</strong>
+                                        <strong th:text="${paymentBankName}">VietinBank</strong>
                                     </div>
                                     <div class="d-flex justify-content-between gap-3 mb-2">
                                         <span class="text-muted">Số tài khoản</span>
-                                        <strong th:text="${paymentBankAccount}">279740278</strong>
+                                        <strong th:text="${paymentBankAccount}">102880014931</strong>
                                     </div>
                                     <div class="d-flex justify-content-between gap-3 mb-2">
                                         <span class="text-muted">Số tiền</span>

@@ -33,11 +33,14 @@ public class OrderController {
     private final OrderService orderService;
     private final CartService cartService;
 
-    @Value("${payment.bank.code:VPB}")
-    private String paymentBankCode = "VPB";
+    @Value("${payment.bank.code:ICB}")
+    private String paymentBankCode = "ICB";
 
-    @Value("${payment.bank.account:279740278}")
-    private String paymentBankAccount = "279740278";
+    @Value("${payment.bank.name:VietinBank}")
+    private String paymentBankName = "VietinBank";
+
+    @Value("${payment.bank.account:102880014931}")
+    private String paymentBankAccount = "102880014931";
 
     @Autowired
     public OrderController(OrderService orderService, CartService cartService) {
@@ -102,7 +105,7 @@ public class OrderController {
                             "statusUrl", "/orders/" + order.getId() + "/payment-status",
                             "trackingUrl", "/orders/" + order.getId(),
                             "cancelUrl", "/checkout/orders/" + order.getId() + "/cancel-payment",
-                            "bankName", "VPBank",
+                            "bankName", paymentBankName,
                             "bankAccount", paymentBankAccount));
                 }
                 return "redirect:/orders/" + order.getId() + "?showPayment=true";
@@ -164,7 +167,7 @@ public class OrderController {
             Order order = orderService.getOrderDetailForUser(id, userDetails.getId());
             model.addAttribute("order", order);
             model.addAttribute("showPaymentModal", Boolean.TRUE.equals(showPayment) && order.isPaymentPending());
-            model.addAttribute("paymentBankName", "VPBank");
+            model.addAttribute("paymentBankName", paymentBankName);
             model.addAttribute("paymentBankAccount", paymentBankAccount);
             if (order.isPaymentPending()) {
                 model.addAttribute("paymentQrUrl", buildPaymentQrUrl(order));
