@@ -102,6 +102,7 @@ public class OrderController {
                             "orderCode", order.getOrderCode(),
                             "amount", Math.round(order.getTotalAmount()),
                             "qrUrl", buildPaymentQrUrl(order),
+                            "paymentReference", buildPaymentReference(order),
                             "statusUrl", "/orders/" + order.getId() + "/payment-status",
                             "trackingUrl", "/orders/" + order.getId(),
                             "cancelUrl", "/checkout/orders/" + order.getId() + "/cancel-payment",
@@ -169,6 +170,7 @@ public class OrderController {
             model.addAttribute("showPaymentModal", Boolean.TRUE.equals(showPayment) && order.isPaymentPending());
             model.addAttribute("paymentBankName", paymentBankName);
             model.addAttribute("paymentBankAccount", paymentBankAccount);
+            model.addAttribute("paymentReference", buildPaymentReference(order));
             if (order.isPaymentPending()) {
                 model.addAttribute("paymentQrUrl", buildPaymentQrUrl(order));
             }
@@ -203,9 +205,13 @@ public class OrderController {
 
     private String buildPaymentQrUrl(Order order) {
         long amount = Math.round(order.getTotalAmount());
-        String encodedOrderCode = URLEncoder.encode(order.getOrderCode(), StandardCharsets.UTF_8);
+        String encodedPaymentReference = URLEncoder.encode(buildPaymentReference(order), StandardCharsets.UTF_8);
         return "https://img.vietqr.io/image/" + paymentBankCode + "-" + paymentBankAccount
-                + "-compact2.png?amount=" + amount + "&addInfo=" + encodedOrderCode;
+                + "-compact2.png?amount=" + amount + "&addInfo=" + encodedPaymentReference;
+    }
+
+    private String buildPaymentReference(Order order) {
+        return "SEVQR " + order.getOrderCode();
     }
 
     @PostMapping("/checkout/orders/{id}/cancel-payment")

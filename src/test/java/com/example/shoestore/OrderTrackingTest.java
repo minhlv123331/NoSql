@@ -321,7 +321,9 @@ class OrderTrackingTest {
         assertEquals("/orders/ord-payment/payment-status", body.get("statusUrl"));
         assertEquals("/orders/ord-payment", body.get("trackingUrl"));
         assertEquals("/checkout/orders/ord-payment/cancel-payment", body.get("cancelUrl"));
+        assertEquals("SEVQR SP-A1B2C3D4", body.get("paymentReference"));
         assertTrue(String.valueOf(body.get("qrUrl")).contains("amount=1250000"));
+        assertTrue(String.valueOf(body.get("qrUrl")).contains("SEVQR+SP-A1B2C3D4"));
     }
 
     @Test
