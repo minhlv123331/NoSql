@@ -44,10 +44,14 @@
                         <span th:text="${successMessage != null ? successMessage : (param.verified != null ? 'Xác thực email thành công! Mời bạn đăng nhập.' : (param.registered != null ? 'Đăng ký thành công! Mời bạn đăng nhập.' : 'Đăng xuất tài khoản thành công!'))}"></span>
                     </div>
 
+                    <a th:href="@{/oauth2/authorization/google}"
+                       class="btn btn-outline-dark w-100 py-2 fw-semibold rounded-3 mb-3">
+                        <i class="bi bi-google me-2"></i> Tiếp tục với Google
+                    </a>
                     <!-- Dải phân cách "hoặc" -->
                     <div class="d-flex align-items-center my-3">
                         <hr class="flex-grow-1 text-secondary opacity-25 m-0">
-                        <span class="px-3 text-muted small"></span>
+                        <span class="px-3 text-muted small">hoặc</span>
                         <hr class="flex-grow-1 text-secondary opacity-25 m-0">
                     </div>
 

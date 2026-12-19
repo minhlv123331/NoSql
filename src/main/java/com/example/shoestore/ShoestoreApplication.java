@@ -35,14 +35,21 @@ public class ShoestoreApplication {
             @Value("${spring.security.oauth2.client.registration.google.client-id:}") String googleClientId,
             @Value("${spring.security.oauth2.client.registration.google.client-secret:}") String googleClientSecret,
             @Value("${spring.mail.username:}") String mailUsername,
-            @Value("${spring.mail.password:}") String mailPassword) {
+            @Value("${spring.mail.password:}") String mailPassword,
+            @Value("${mail.provider:smtp}") String mailProvider,
+            @Value("${MAIL_API_KEY:}") String mailApiKey,
+            @Value("${MAIL_FROM:}") String mailFrom) {
         return args -> {
             if (googleClientId == null || googleClientId.isBlank() || "not-configured".equals(googleClientId)
                     || googleClientSecret == null || googleClientSecret.isBlank() || "not-configured".equals(googleClientSecret)) {
                 log.warn("⚠️ Thiếu biến môi trường GOOGLE_CLIENT_ID hoặc GOOGLE_CLIENT_SECRET. Đăng nhập Google OAuth2 sẽ chưa hoạt động cho đến khi cấu hình.");
             }
-            if (mailUsername == null || mailUsername.isBlank() || mailPassword == null || mailPassword.isBlank()) {
-                log.warn("⚠️ Thiếu biến môi trường MAIL_USERNAME hoặc MAIL_PASSWORD. Chức năng gửi mã OTP qua email sẽ báo chưa gửi được mã.");
+            if ("api".equalsIgnoreCase(mailProvider)) {
+                if (mailApiKey == null || mailApiKey.isBlank() || mailFrom == null || mailFrom.isBlank()) {
+                    log.warn("⚠️ Thiếu biến môi trường MAIL_API_KEY hoặc MAIL_FROM. Chức năng gửi mã OTP qua Resend chưa hoạt động.");
+                }
+            } else if (mailUsername == null || mailUsername.isBlank() || mailPassword == null || mailPassword.isBlank()) {
+                log.warn("⚠️ Thiếu biến môi trường MAIL_USERNAME hoặc MAIL_PASSWORD. Chức năng gửi mã OTP qua SMTP chưa hoạt động.");
             }
         };
     }

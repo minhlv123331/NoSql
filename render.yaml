@@ -10,6 +10,12 @@ services:
     envVars:
       - key: MONGODB_URI
         sync: false
+      - key: MAIL_PROVIDER
+        value: api
+      - key: MAIL_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
       - key: MAIL_USERNAME
         sync: false
       - key: MAIL_PASSWORD

@@ -150,14 +150,14 @@ public class AuthController {
                         result.user().getFullName(),
                         result.rawOtp(),
                         UserService.OTP_EXPIRY_MINUTES
-                );
+                ).join();
                 if (sent) {
                     redirectAttributes.addFlashAttribute("infoMessage",
                             "Mã xác nhận 6 số đã được gửi tới email " + result.user().getEmail()
                                     + " (hiệu lực " + UserService.OTP_EXPIRY_MINUTES + " phút).");
                 } else {
                     redirectAttributes.addFlashAttribute("mailWarning",
-                            "SMTP không gửi được mã xác nhận. Kiểm tra App Password và Logs Render.");
+                            "Không gửi được mã xác nhận qua email. Kiểm tra cấu hình mail và Logs Render.");
                 }
             }
 
@@ -272,14 +272,14 @@ public class AuthController {
                         result.user().getFullName(),
                         result.rawOtp(),
                         UserService.OTP_EXPIRY_MINUTES
-                );
+                ).join();
                 if (sent) {
                     redirectAttributes.addFlashAttribute("successMessage",
                             "Đã gửi mã xác nhận mới tới email " + result.user().getEmail()
                                     + " (hiệu lực " + UserService.OTP_EXPIRY_MINUTES + " phút).");
                 } else {
                     redirectAttributes.addFlashAttribute("mailWarning",
-                            "SMTP không gửi được mã xác nhận. Kiểm tra App Password và Logs Render.");
+                            "Không gửi được mã xác nhận qua email. Kiểm tra cấu hình mail và Logs Render.");
                 }
             }
         } catch (UserService.OtpCooldownException ex) {
