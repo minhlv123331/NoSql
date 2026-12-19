@@ -268,7 +268,8 @@
                 document.getElementById('checkoutPaymentBankAccount').textContent = payment.bankAccount;
                 document.getElementById('checkoutPaymentAmount').textContent =
                     new Intl.NumberFormat('vi-VN').format(payment.amount) + ' đ';
-                document.getElementById('checkoutPaymentOrderCode').textContent = payment.orderCode;
+                document.getElementById('checkoutPaymentOrderCode').textContent =
+                    payment.paymentReference || payment.orderCode;
                 paymentStatusUrl = payment.statusUrl;
                 trackingUrl = payment.trackingUrl;
                 cancelPaymentForm.action = payment.cancelUrl;

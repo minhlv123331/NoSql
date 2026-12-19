@@ -2,21 +2,35 @@ services:
   - type: web
     name: nosql-shoestore
     runtime: docker
-    plan: starter
+    plan: free
     region: singapore
     domains:
       - sneakpeak.vanthieu05.id.vn
     healthCheckPath: /login
-    disk:
-      name: shoe-store-uploads
-      mountPath: /app/uploads
-      sizeGB: 1
     envVars:
       - key: MONGODB_URI
+        sync: false
+      - key: MAIL_PROVIDER
+        value: api
+      - key: MAIL_API_KEY
+        sync: false
+      - key: MAIL_FROM
         sync: false
       - key: MAIL_USERNAME
         sync: false
       - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_HOST
+        sync: false
+      - key: MAIL_PORT
+        sync: false
+      - key: MAIL_SSL_ENABLE
+        sync: false
+      - key: MAIL_SSL_REQUIRED
+        sync: false
+      - key: MAIL_STARTTLS_ENABLE
+        sync: false
+      - key: MAIL_STARTTLS_REQUIRED
         sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false

@@ -45,6 +45,10 @@
 
                     <!-- Form xác thực mã OTP 6 số -->
                     <form th:action="@{/verify-email}" method="post" id="verifyOtpForm" novalidate>
+                        <input th:if="${_csrf != null}"
+                               type="hidden"
+                               th:name="${_csrf.parameterName}"
+                               th:value="${_csrf.token}">
                         <div class="mb-3">
                             <label class="form-label small fw-bold text-secondary">Email xác thực <span class="text-danger">*</span></label>
                             <div class="input-group">
@@ -76,6 +80,10 @@
 
                     <!-- Form gửi lại mã OTP có đếm ngược 60 giây -->
                     <form th:action="@{/resend-code}" method="post" id="resendOtpForm" class="text-center">
+                        <input th:if="${_csrf != null}"
+                               type="hidden"
+                               th:name="${_csrf.parameterName}"
+                               th:value="${_csrf.token}">
                         <input type="hidden" name="email" id="resendEmailHidden" th:value="${email}">
                         <div class="small text-muted mb-2">Không nhận được mã hoặc mã đã hết hạn?</div>
                         <button type="submit" id="btnResendOtp"

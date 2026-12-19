@@ -10,6 +10,10 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import com.example.shoestore.service.ShoeIdGenerator;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import lombok.extern.slf4j.Slf4j;
 
@@ -35,14 +39,21 @@ public class ShoestoreApplication {
             @Value("${spring.security.oauth2.client.registration.google.client-id:}") String googleClientId,
             @Value("${spring.security.oauth2.client.registration.google.client-secret:}") String googleClientSecret,
             @Value("${spring.mail.username:}") String mailUsername,
-            @Value("${spring.mail.password:}") String mailPassword) {
+            @Value("${spring.mail.password:}") String mailPassword,
+            @Value("${mail.provider:smtp}") String mailProvider,
+            @Value("${MAIL_API_KEY:}") String mailApiKey,
+            @Value("${MAIL_FROM:}") String mailFrom) {
         return args -> {
             if (googleClientId == null || googleClientId.isBlank() || "not-configured".equals(googleClientId)
                     || googleClientSecret == null || googleClientSecret.isBlank() || "not-configured".equals(googleClientSecret)) {
                 log.warn("⚠️ Thiếu biến môi trường GOOGLE_CLIENT_ID hoặc GOOGLE_CLIENT_SECRET. Đăng nhập Google OAuth2 sẽ chưa hoạt động cho đến khi cấu hình.");
             }
-            if (mailUsername == null || mailUsername.isBlank() || mailPassword == null || mailPassword.isBlank()) {
-                log.warn("⚠️ Thiếu biến môi trường MAIL_USERNAME hoặc MAIL_PASSWORD. Chức năng gửi mã OTP qua email sẽ báo chưa gửi được mã.");
+            if ("api".equalsIgnoreCase(mailProvider)) {
+                if (mailApiKey == null || mailApiKey.isBlank() || mailFrom == null || mailFrom.isBlank()) {
+                    log.warn("⚠️ Thiếu biến môi trường MAIL_API_KEY hoặc MAIL_FROM. Chức năng gửi mã OTP qua Resend chưa hoạt động.");
+                }
+            } else if (mailUsername == null || mailUsername.isBlank() || mailPassword == null || mailPassword.isBlank()) {
+                log.warn("⚠️ Thiếu biến môi trường MAIL_USERNAME hoặc MAIL_PASSWORD. Chức năng gửi mã OTP qua SMTP chưa hoạt động.");
             }
         };
     }
@@ -108,13 +119,29 @@ public class ShoestoreApplication {
      * Tự động làm sạch dữ liệu cũ nếu phát hiện dữ liệu thiếu trường variants.
      */
     @Bean
-    CommandLineRunner initData(ShoeRepository repo) {
+    CommandLineRunner initData(ShoeRepository repo, MongoTemplate mongoTemplate) {
         return args -> {
+            List<Shoe> repairedShoes = repo.findAll();
+            for (Shoe shoe : repairedShoes) {
+                if (shoe.getId() == null || shoe.getId().trim().isEmpty()) {
+                    shoe.setId(ShoeIdGenerator.generate(shoe.getName()));
+                    if (shoe.getVariants() == null) {
+                        shoe.setVariants(new ArrayList<>());
+                    }
+                    Criteria criteria = Criteria.where("name").is(shoe.getName())
+                            .and("brand").is(shoe.getBrand())
+                            .and("category").is(shoe.getCategory());
+                    mongoTemplate.remove(Query.query(criteria), Shoe.class);
+                    repo.save(shoe);
+                    log.warn("Đã tự động gán ID mới cho giày thiếu ID: {}", shoe.getName());
+                }
+            }
+
             boolean hasInvalidData = false;
             try {
-                List<Shoe> existing = repo.findAll();
-                if (!existing.isEmpty()) {
-                    hasInvalidData = existing.stream().anyMatch(s -> s.getVariants() == null || s.getVariants().isEmpty());
+                List<Shoe> invalidDataCheck = repo.findAll();
+                if (!invalidDataCheck.isEmpty()) {
+                    hasInvalidData = invalidDataCheck.stream().anyMatch(s -> s.getVariants() == null || s.getVariants().isEmpty());
                 }
             } catch (Exception e) {
                 hasInvalidData = true;
