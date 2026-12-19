@@ -43,6 +43,15 @@ public class SepayWebhookController {
             @RequestHeader(value = "Authorization", required = false) String authorization,
             @RequestBody SepayWebhookPayload payload) {
 
+        logger.info(
+                "Received SePay webhook: id={}, account={}, direction={}, amount={}, code={}",
+                payload.id(),
+                payload.accountNumber(),
+                payload.transferType(),
+                payload.transferAmount(),
+                payload.code()
+        );
+
         if (apiKey == null || apiKey.isBlank() || receivingAccount == null || receivingAccount.isBlank()) {
             return response(HttpStatus.SERVICE_UNAVAILABLE, false, "SePay webhook chưa được cấu hình.");
         }
