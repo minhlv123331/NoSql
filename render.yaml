@@ -22,6 +22,10 @@ services:
         sync: false
       - key: MAIL_SSL_REQUIRED
         sync: false
+      - key: MAIL_STARTTLS_ENABLE
+        sync: false
+      - key: MAIL_STARTTLS_REQUIRED
+        sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
