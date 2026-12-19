@@ -13,8 +13,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import com.example.shoestore.service.ShoeIdGenerator;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.bson.types.ObjectId;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
@@ -124,7 +124,7 @@ public class ShoestoreApplication {
             List<Shoe> repairedShoes = repo.findAll();
             for (Shoe shoe : repairedShoes) {
                 if (shoe.getId() == null || shoe.getId().trim().isEmpty()) {
-                    shoe.setId(new ObjectId().toString());
+                    shoe.setId(ShoeIdGenerator.generate(shoe.getName()));
                     if (shoe.getVariants() == null) {
                         shoe.setVariants(new ArrayList<>());
                     }

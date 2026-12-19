@@ -190,7 +190,7 @@ public class ShoeService {
             throw new IllegalArgumentException("Đơn giá phải là số không âm.");
         }
         if (formShoe.getId() == null || formShoe.getId().trim().isEmpty()) {
-            formShoe.setId(new ObjectId().toString());
+            formShoe.setId(ShoeIdGenerator.generate(formShoe.getName()));
         }
 
         // 1. Xử lý ảnh: Ưu tiên file upload mới, nếu không upload mới thì giữ ảnh cũ / URL đã nhập
