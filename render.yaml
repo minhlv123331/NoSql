@@ -2,15 +2,11 @@ services:
   - type: web
     name: nosql-shoestore
     runtime: docker
-    plan: starter
+    plan: free
     region: singapore
     domains:
       - sneakpeak.vanthieu05.id.vn
     healthCheckPath: /login
-    disk:
-      name: shoe-store-uploads
-      mountPath: /app/uploads
-      sizeGB: 1
     envVars:
       - key: MONGODB_URI
         sync: false
