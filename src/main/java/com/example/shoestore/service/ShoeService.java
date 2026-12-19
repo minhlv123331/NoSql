@@ -13,6 +13,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
+import org.bson.types.ObjectId;
 
 import java.io.File;
 import java.io.IOException;
@@ -54,7 +55,18 @@ public class ShoeService {
         if (id == null || id.trim().isEmpty()) {
             return Optional.empty();
         }
-        return shoeRepository.findById(id);
+        Optional<Shoe> shoe = shoeRepository.findById(id);
+        if (shoe.isPresent()) {
+            return shoe;
+        }
+        if (ObjectId.isValid(id)) {
+            return Optional.ofNullable(mongoTemplate.findOne(
+                    org.springframework.data.mongodb.core.query.Query.query(
+                            Criteria.where("_id").is(new ObjectId(id))),
+                    Shoe.class
+            ));
+        }
+        return Optional.empty();
     }
 
     /**
@@ -176,6 +188,9 @@ public class ShoeService {
                                   List<String> sizes, List<String> colors, List<Integer> stocks) {
         if (!Double.isFinite(formShoe.getPrice()) || formShoe.getPrice() < 0) {
             throw new IllegalArgumentException("Đơn giá phải là số không âm.");
+        }
+        if (formShoe.getId() == null || formShoe.getId().trim().isEmpty()) {
+            formShoe.setId(new ObjectId().toString());
         }
 
         // 1. Xử lý ảnh: Ưu tiên file upload mới, nếu không upload mới thì giữ ảnh cũ / URL đã nhập

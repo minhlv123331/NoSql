@@ -10,7 +10,11 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.bson.types.ObjectId;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
@@ -115,13 +119,29 @@ public class ShoestoreApplication {
      * Tự động làm sạch dữ liệu cũ nếu phát hiện dữ liệu thiếu trường variants.
      */
     @Bean
-    CommandLineRunner initData(ShoeRepository repo) {
+    CommandLineRunner initData(ShoeRepository repo, MongoTemplate mongoTemplate) {
         return args -> {
+            List<Shoe> repairedShoes = repo.findAll();
+            for (Shoe shoe : repairedShoes) {
+                if (shoe.getId() == null || shoe.getId().trim().isEmpty()) {
+                    shoe.setId(new ObjectId().toString());
+                    if (shoe.getVariants() == null) {
+                        shoe.setVariants(new ArrayList<>());
+                    }
+                    Criteria criteria = Criteria.where("name").is(shoe.getName())
+                            .and("brand").is(shoe.getBrand())
+                            .and("category").is(shoe.getCategory());
+                    mongoTemplate.remove(Query.query(criteria), Shoe.class);
+                    repo.save(shoe);
+                    log.warn("Đã tự động gán ID mới cho giày thiếu ID: {}", shoe.getName());
+                }
+            }
+
             boolean hasInvalidData = false;
             try {
-                List<Shoe> existing = repo.findAll();
-                if (!existing.isEmpty()) {
-                    hasInvalidData = existing.stream().anyMatch(s -> s.getVariants() == null || s.getVariants().isEmpty());
+                List<Shoe> invalidDataCheck = repo.findAll();
+                if (!invalidDataCheck.isEmpty()) {
+                    hasInvalidData = invalidDataCheck.stream().anyMatch(s -> s.getVariants() == null || s.getVariants().isEmpty());
                 }
             } catch (Exception e) {
                 hasInvalidData = true;

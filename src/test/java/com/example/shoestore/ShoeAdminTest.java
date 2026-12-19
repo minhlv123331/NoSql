@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.MongoTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -26,6 +28,8 @@ class ShoeAdminTest {
         Shoe saved = shoeService.saveShoeFromAdmin(shoe, null, null, null, null);
 
         assertEquals(1234567, saved.getPrice());
+        assertNotNull(saved.getId());
+        assertFalse(saved.getId().isBlank());
     }
 
     @Test
