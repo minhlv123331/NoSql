@@ -28,8 +28,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -215,8 +213,8 @@ class AuthOtpFlowTest {
             }
 
             @Override
-            public CompletableFuture<Boolean> sendOtpEmail(String toEmail, String fullName, String otpCode, int expiryMinutes) {
-                return CompletableFuture.completedFuture(false);
+            public boolean sendOtpEmail(String toEmail, String fullName, String otpCode, int expiryMinutes) {
+                return false;
             }
         };
 

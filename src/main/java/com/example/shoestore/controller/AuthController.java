@@ -145,15 +145,20 @@ public class AuthController {
                 redirectAttributes.addFlashAttribute("mailWarning",
                         "Chưa gửi được mã xác nhận qua email, vui lòng kiểm tra cấu hình SMTP hoặc bấm Gửi lại mã.");
             } else {
-                emailService.sendOtpEmail(
+                boolean sent = emailService.sendOtpEmail(
                         result.user().getEmail(),
                         result.user().getFullName(),
                         result.rawOtp(),
                         UserService.OTP_EXPIRY_MINUTES
                 );
-                redirectAttributes.addFlashAttribute("infoMessage",
-                        "Mã xác nhận 6 số đã được gửi tới email " + result.user().getEmail()
-                                + " (hiệu lực " + UserService.OTP_EXPIRY_MINUTES + " phút).");
+                if (sent) {
+                    redirectAttributes.addFlashAttribute("infoMessage",
+                            "Mã xác nhận 6 số đã được gửi tới email " + result.user().getEmail()
+                                    + " (hiệu lực " + UserService.OTP_EXPIRY_MINUTES + " phút).");
+                } else {
+                    redirectAttributes.addFlashAttribute("mailWarning",
+                            "SMTP không gửi được mã xác nhận. Kiểm tra App Password và Logs Render.");
+                }
             }
 
             return "redirect:/verify-email";
@@ -262,15 +267,20 @@ public class AuthController {
                 redirectAttributes.addFlashAttribute("mailWarning",
                         "Chưa gửi được mã xác nhận qua email, vui lòng kiểm tra cấu hình SMTP hoặc bấm Gửi lại mã.");
             } else {
-                emailService.sendOtpEmail(
+                boolean sent = emailService.sendOtpEmail(
                         result.user().getEmail(),
                         result.user().getFullName(),
                         result.rawOtp(),
                         UserService.OTP_EXPIRY_MINUTES
                 );
-                redirectAttributes.addFlashAttribute("successMessage",
-                        "Đã gửi mã xác nhận mới tới email " + result.user().getEmail()
-                                + " (hiệu lực " + UserService.OTP_EXPIRY_MINUTES + " phút).");
+                if (sent) {
+                    redirectAttributes.addFlashAttribute("successMessage",
+                            "Đã gửi mã xác nhận mới tới email " + result.user().getEmail()
+                                    + " (hiệu lực " + UserService.OTP_EXPIRY_MINUTES + " phút).");
+                } else {
+                    redirectAttributes.addFlashAttribute("mailWarning",
+                            "SMTP không gửi được mã xác nhận. Kiểm tra App Password và Logs Render.");
+                }
             }
         } catch (UserService.OtpCooldownException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
