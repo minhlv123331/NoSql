@@ -156,7 +156,16 @@ public class EmailService {
                 return true;
             }
 
-            log.error("Resend trả lỗi HTTP {} khi gửi email OTP tới {}", response.statusCode(), toEmail);
+            String responseBody = response.body();
+            if (responseBody != null && responseBody.length() > 500) {
+                responseBody = responseBody.substring(0, 500);
+            }
+            log.error(
+                    "Resend trả lỗi HTTP {} khi gửi email OTP tới {}. Chi tiết: {}",
+                    response.statusCode(),
+                    toEmail,
+                    responseBody == null ? "(không có nội dung phản hồi)" : responseBody
+            );
             return false;
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
