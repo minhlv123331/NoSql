@@ -174,6 +174,9 @@ public class ShoeService {
      */
     public Shoe saveShoeFromAdmin(Shoe formShoe, MultipartFile imageFile,
                                   List<String> sizes, List<String> colors, List<Integer> stocks) {
+        if (!Double.isFinite(formShoe.getPrice()) || formShoe.getPrice() < 0) {
+            throw new IllegalArgumentException("Đơn giá phải là số không âm.");
+        }
 
         // 1. Xử lý ảnh: Ưu tiên file upload mới, nếu không upload mới thì giữ ảnh cũ / URL đã nhập
         if (imageFile != null && !imageFile.isEmpty()) {
