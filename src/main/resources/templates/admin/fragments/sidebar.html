@@ -122,6 +122,12 @@
                     <span>Quản lý Đơn hàng</span>
                 </a>
             </li>
+            <li>
+                <a th:href="@{/admin/users}" class="nav-link-admin" th:classappend="${activeTab == 'users'} ? 'active'">
+                    <i class="bi bi-people-fill fs-5"></i>
+                    <span>Quản lý Tài khoản</span>
+                </a>
+            </li>
             <li class="my-3 border-top border-secondary border-opacity-25"></li>
             <li>
                 <a th:href="@{/}" class="nav-link-admin text-light" target="_blank">

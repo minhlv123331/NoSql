@@ -4,6 +4,7 @@ import com.example.shoestore.model.Order;
 import com.example.shoestore.model.OrderStatus;
 import com.example.shoestore.model.Shoe;
 import com.example.shoestore.model.ShoeVariant;
+import com.example.shoestore.model.User;
 import com.example.shoestore.repository.UserRepository;
 import com.example.shoestore.service.OrderService;
 import com.example.shoestore.service.ShoeService;
@@ -11,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Locale;
 
 @Controller
 @RequestMapping("/admin")
@@ -75,6 +78,52 @@ public class AdminController {
         model.addAttribute("recentOrders", recentOrders);
 
         return "admin/dashboard";
+    }
+
+    // ==========================================
+    // QUẢN LÝ TÀI KHOẢN (USERS)
+    // ==========================================
+
+    @GetMapping("/users")
+    public String listUsers(
+            @RequestParam(value = "keyword", required = false) String keyword,
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "pageSize", defaultValue = "10") int pageSize,
+            Model model) {
+
+        int safePage = Math.max(0, page);
+        int safePageSize = pageSize > 0 ? Math.min(pageSize, 50) : 10;
+        String cleanKeyword = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
+
+        List<User> allUsers = userRepository.findAll();
+        List<User> filteredUsers = allUsers.stream()
+                .filter(user -> cleanKeyword.isEmpty()
+                        || (user.getEmail() != null && user.getEmail().toLowerCase(Locale.ROOT).contains(cleanKeyword))
+                        || (user.getFullName() != null && user.getFullName().toLowerCase(Locale.ROOT).contains(cleanKeyword))
+                        || (user.getPhone() != null && user.getPhone().contains(cleanKeyword)))
+                .toList();
+
+        int start = safePage * safePageSize;
+        if (start > filteredUsers.size() && !filteredUsers.isEmpty()) {
+            safePage = 0;
+            start = 0;
+        }
+        int end = Math.min(start + safePageSize, filteredUsers.size());
+        List<User> pageUsers = start < filteredUsers.size()
+                ? filteredUsers.subList(start, end)
+                : List.of();
+        Page<User> userPage = new PageImpl<>(pageUsers,
+                PageRequest.of(safePage, safePageSize),
+                filteredUsers.size());
+
+        model.addAttribute("users", userPage.getContent());
+        model.addAttribute("userPage", userPage);
+        model.addAttribute("currentPage", safePage);
+        model.addAttribute("totalPages", userPage.getTotalPages());
+        model.addAttribute("totalElements", userPage.getTotalElements());
+        model.addAttribute("keyword", keyword == null ? "" : keyword);
+
+        return "admin/users";
     }
 
     // ==========================================
